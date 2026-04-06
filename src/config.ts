@@ -1,0 +1,165 @@
+/**
+ * Loads and validates runtime configuration for the Todos MCP server.
+ */
+import { config as loadDotEnv } from "dotenv";
+import { existsSync } from "node:fs";
+import { dirname, isAbsolute, parse, resolve as resolvePath } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+
+loadDotEnv();
+
+const DEFAULT_BASE_URL = "https://kasse.scoobu.org/REST/api.php";
+const DEFAULT_TIMEOUT_MS = 30_000;
+const DEFAULT_SERVER_NAME = "firmware-todos-mcp-server";
+const DEFAULT_HTTP_HOST = "127.0.0.1";
+const DEFAULT_HTTP_PORT = 8787;
+const DEFAULT_HTTP_BASE_PATH = "/mcp";
+const DEFAULT_ASSIGNEE_ROUTING_PATH = "config/assignee-routing.json";
+const MODULE_DIRECTORY = dirname(fileURLToPath(import.meta.url));
+
+function findProjectRoot(startDirectory: string): string {
+  let currentDirectory = startDirectory;
+  const filesystemRoot = parse(startDirectory).root;
+
+  while (true) {
+    if (existsSync(resolvePath(currentDirectory, "package.json"))) {
+      return currentDirectory;
+    }
+
+    if (currentDirectory === filesystemRoot) {
+      return startDirectory;
+    }
+
+    const parentDirectory = resolvePath(currentDirectory, "..");
+    if (parentDirectory === currentDirectory) {
+      return startDirectory;
+    }
+
+    currentDirectory = parentDirectory;
+  }
+}
+
+const PROJECT_ROOT = findProjectRoot(MODULE_DIRECTORY);
+
+const logLevelSchema = z.enum(["debug", "info", "warn", "error"]);
+const booleanEnvSchema = z.preprocess((value) => {
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+
+    if (["1", "true", "yes", "on"].includes(normalized)) {
+      return true;
+    }
+
+    if (["0", "false", "no", "off"].includes(normalized)) {
+      return false;
+    }
+  }
+
+  return value;
+}, z.boolean());
+
+function normalizeHttpBasePath(value: string): string {
+  const trimmed = value.trim();
+  const withLeadingSlash = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  const normalized = withLeadingSlash.replace(/\/+$/, "");
+
+  return normalized.length === 0 ? "/" : normalized;
+}
+
+const environmentSchema = z.object({
+  FIRMWARE_BASE_URL: z.string().url().default(DEFAULT_BASE_URL),
+  FIRMWARE_API_KEY: z.string().min(1, "FIRMWARE_API_KEY is required."),
+  FIRMWARE_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(DEFAULT_TIMEOUT_MS),
+  MCP_SERVER_NAME: z.string().min(1).default(DEFAULT_SERVER_NAME),
+  LOG_LEVEL: logLevelSchema.default("info"),
+  MCP_STDIO_ENABLED: booleanEnvSchema.default(true),
+  MCP_HTTP_ENABLED: booleanEnvSchema.default(false),
+  MCP_HTTP_HOST: z.string().min(1).default(DEFAULT_HTTP_HOST),
+  MCP_HTTP_PORT: z.coerce.number().int().min(1).max(65535).default(DEFAULT_HTTP_PORT),
+  MCP_HTTP_BEARER_TOKEN: z.string().min(1).optional(),
+  MCP_HTTP_BASE_PATH: z.string().min(1).default(DEFAULT_HTTP_BASE_PATH),
+  MCP_ASSIGNEE_ROUTING_PATH: z.string().min(1).default(DEFAULT_ASSIGNEE_ROUTING_PATH),
+});
+
+export type LogLevel = z.infer<typeof logLevelSchema>;
+
+export interface HttpTransportConfig {
+  readonly enabled: boolean;
+  readonly host: string;
+  readonly port: number;
+  readonly bearerToken: string | null;
+  readonly basePath: string;
+}
+
+export interface AppConfig {
+  readonly baseUrl: string;
+  readonly apiKey: string;
+  readonly timeoutMs: number;
+  readonly serverName: string;
+  readonly logLevel: LogLevel;
+  readonly stdioEnabled: boolean;
+  readonly http: HttpTransportConfig;
+  readonly assigneeRoutingPath: string;
+}
+
+function resolveRuntimePath(value: string): string {
+  if (isAbsolute(value)) {
+    return value;
+  }
+
+  return resolvePath(PROJECT_ROOT, value);
+}
+
+export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppConfig {
+  const parsed = environmentSchema.safeParse({
+    FIRMWARE_BASE_URL: environment.FIRMWARE_BASE_URL ?? DEFAULT_BASE_URL,
+    FIRMWARE_API_KEY: environment.FIRMWARE_API_KEY,
+    FIRMWARE_TIMEOUT_MS: environment.FIRMWARE_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS,
+    MCP_SERVER_NAME: environment.MCP_SERVER_NAME ?? DEFAULT_SERVER_NAME,
+    LOG_LEVEL: environment.LOG_LEVEL ?? "info",
+    MCP_STDIO_ENABLED: environment.MCP_STDIO_ENABLED ?? true,
+    MCP_HTTP_ENABLED: environment.MCP_HTTP_ENABLED ?? false,
+    MCP_HTTP_HOST: environment.MCP_HTTP_HOST ?? DEFAULT_HTTP_HOST,
+    MCP_HTTP_PORT: environment.MCP_HTTP_PORT ?? DEFAULT_HTTP_PORT,
+    MCP_HTTP_BEARER_TOKEN: environment.MCP_HTTP_BEARER_TOKEN,
+    MCP_HTTP_BASE_PATH: environment.MCP_HTTP_BASE_PATH ?? DEFAULT_HTTP_BASE_PATH,
+    MCP_ASSIGNEE_ROUTING_PATH: environment.MCP_ASSIGNEE_ROUTING_PATH ?? DEFAULT_ASSIGNEE_ROUTING_PATH,
+  });
+
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join(".") || "env"}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid environment configuration: ${details}`);
+  }
+
+  if (!parsed.data.MCP_STDIO_ENABLED && !parsed.data.MCP_HTTP_ENABLED) {
+    throw new Error("Invalid environment configuration: enable at least one MCP transport.");
+  }
+
+  if (parsed.data.MCP_HTTP_ENABLED && !parsed.data.MCP_HTTP_BEARER_TOKEN) {
+    throw new Error("Invalid environment configuration: MCP_HTTP_BEARER_TOKEN is required when MCP_HTTP_ENABLED=true.");
+  }
+
+  return {
+    baseUrl: parsed.data.FIRMWARE_BASE_URL.replace(/\/+$/, ""),
+    apiKey: parsed.data.FIRMWARE_API_KEY,
+    timeoutMs: parsed.data.FIRMWARE_TIMEOUT_MS,
+    serverName: parsed.data.MCP_SERVER_NAME,
+    logLevel: parsed.data.LOG_LEVEL,
+    stdioEnabled: parsed.data.MCP_STDIO_ENABLED,
+    http: {
+      enabled: parsed.data.MCP_HTTP_ENABLED,
+      host: parsed.data.MCP_HTTP_HOST.trim(),
+      port: parsed.data.MCP_HTTP_PORT,
+      bearerToken: parsed.data.MCP_HTTP_BEARER_TOKEN ?? null,
+      basePath: normalizeHttpBasePath(parsed.data.MCP_HTTP_BASE_PATH),
+    },
+    assigneeRoutingPath: resolveRuntimePath(parsed.data.MCP_ASSIGNEE_ROUTING_PATH),
+  };
+}

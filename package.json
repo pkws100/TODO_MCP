@@ -1,0 +1,32 @@
+{
+  "name": "firmware-todos-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone MCP server for the Firmware Todos REST API",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/src/index.js",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "smoke:read": "tsx scripts/smoke.ts --mode read",
+    "smoke:write": "tsx scripts/smoke.ts --mode write",
+    "smoke:mcp:stdio": "tsx scripts/mcp_smoke.ts --transport stdio --mode read",
+    "smoke:mcp:http": "tsx scripts/mcp_smoke.ts --transport http --mode read",
+    "smoke:mcp:host": "tsx scripts/mcp_host_smoke.ts --mode host",
+    "smoke:mcp:invalid-routing": "tsx scripts/mcp_host_smoke.ts --mode invalid-routing"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.2",
+    "dotenv": "^17.2.2",
+    "zod": "^4.1.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.1",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.2"
+  }
+}

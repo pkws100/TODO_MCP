@@ -1,0 +1,144 @@
+{
+  "server_name": "firmware-todos-mcp-server",
+  "transport": "stdio",
+  "default_base_url": "https://kasse.scoobu.org/REST/api.php",
+  "identifier_priority": [
+    "external_ref",
+    "id",
+    "nr"
+  ],
+  "tools": [
+    {
+      "tool_name": "health",
+      "method": "GET",
+      "path": "/todos/index",
+      "draft_required": false,
+      "purpose": "Connectivity and endpoint discovery"
+    },
+    {
+      "tool_name": "assignees_list",
+      "method": "GET",
+      "path": "/todos/dashboard + /todos/list",
+      "draft_required": false,
+      "purpose": "List available responsibles and alias-based assignee routing data"
+    },
+    {
+      "tool_name": "tickets_list",
+      "method": "GET",
+      "path": "/todos/list",
+      "draft_required": false,
+      "purpose": "Status-aware ticket overview and open-ticket listing"
+    },
+    {
+      "tool_name": "tickets_search",
+      "method": "GET",
+      "path": "/todos_mcp/search",
+      "draft_required": false,
+      "purpose": "Keyword and content-based ticket search"
+    },
+    {
+      "tool_name": "tickets_analyze",
+      "method": "GET",
+      "path": "/todos_mcp/analyze",
+      "draft_required": false,
+      "purpose": "Structured analysis for a single ticket"
+    },
+    {
+      "tool_name": "tickets_get",
+      "method": "GET",
+      "path": "/todos/details",
+      "draft_required": false,
+      "purpose": "Load full ticket details"
+    },
+    {
+      "tool_name": "tickets_create",
+      "method": "POST",
+      "path": "/todos/create",
+      "draft_required": true,
+      "draft_path": "/todos_mcp/draftCreate",
+      "purpose": "Create a new ticket with helper-field mapping for title/description/note/customer/status and optional assignee_hint routing"
+    },
+    {
+      "tool_name": "tickets_upsert",
+      "method": "POST",
+      "path": "/todos/upsert",
+      "draft_required": true,
+      "draft_path": "/todos_mcp/draftCreate",
+      "purpose": "Idempotent create or update by external_ref with helper-field mapping and optional assignee_hint routing"
+    },
+    {
+      "tool_name": "tickets_update",
+      "method": "POST",
+      "path": "/todos/update",
+      "draft_required": true,
+      "draft_path": "/todos_mcp/draftUpdate",
+      "purpose": "Update an open ticket with helper-field mapping and optional assignee_hint routing"
+    },
+    {
+      "tool_name": "tickets_set_status",
+      "method": "POST",
+      "path": "/todos/setStatus",
+      "draft_required": false,
+      "purpose": "Change ticket status with German/English status mapping and closing-note helpers"
+    },
+    {
+      "tool_name": "tickets_assign",
+      "method": "POST",
+      "path": "/todos/assign",
+      "draft_required": false,
+      "purpose": "Assign owner and participants through owner_id/participant_ids helpers and optional assignee_hint routing"
+    },
+    {
+      "tool_name": "tickets_add_comment",
+      "method": "POST",
+      "path": "/todos/addComment",
+      "draft_required": false,
+      "purpose": "Append a timeline comment through comment/note/message helpers"
+    },
+    {
+      "tool_name": "tickets_activity",
+      "method": "GET",
+      "path": "/todos/activity",
+      "draft_required": false,
+      "purpose": "Read timeline events"
+    },
+    {
+      "tool_name": "customers_search",
+      "method": "GET",
+      "path": "/todos/customerSearch",
+      "draft_required": false,
+      "purpose": "Resolve customer ids"
+    },
+    {
+      "tool_name": "attachments_list",
+      "method": "GET",
+      "path": "/todos/attachmentList",
+      "draft_required": false,
+      "purpose": "List attachment metadata"
+    },
+    {
+      "tool_name": "attachments_upload",
+      "method": "POST",
+      "path": "/todos/attachmentUpload",
+      "draft_required": false,
+      "purpose": "Upload an attachment through filename plus mime_type/content_base64 or content_type/content helpers"
+    },
+    {
+      "tool_name": "attachments_delete",
+      "method": "POST",
+      "path": "/todos/attachmentDelete",
+      "draft_required": false,
+      "purpose": "Delete an attachment by attachment_id"
+    },
+    {
+      "tool_name": "attachments_download_base64",
+      "method": "GET",
+      "path": "/todos/attachmentDownload",
+      "draft_required": false,
+      "purpose": "Load attachment content as base64 by attachment_id",
+      "fixed_query": {
+        "mode": "base64"
+      }
+    }
+  ]
+}

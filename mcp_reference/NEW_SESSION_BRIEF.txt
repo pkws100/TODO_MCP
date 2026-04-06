@@ -1,0 +1,62 @@
+New Session Brief For A Standalone Todos MCP Server
+===================================================
+
+Context:
+- Build a new standalone MCP server in a fresh workspace.
+- Treat the exported `integration` folder as the project root.
+- The MCP server must use the Firmware Todos REST endpoints.
+- The MCP server must not live inside the Firmware runtime tree.
+- The live REST base URL is `https://kasse.scoobu.org/REST/api.php`.
+
+Primary REST endpoints:
+- `/todos/*`
+- `/todos_mcp/*`
+
+Expected REST envelope:
+- `success`
+- `code`
+- `message`
+- `data`
+- `warnings`
+- `errors`
+- `meta`
+
+Required behavior:
+- Read config from environment
+- Send `X-API-Key`
+- Parse and normalize the REST envelope
+- Expose MCP tools for search, read, create, update, status, assignment,
+  comments and attachments
+- Use `https://kasse.scoobu.org/REST/api.php` as the default base URL in
+  `.env.example` and docs
+
+Draft workflow:
+- Use `todos_mcp/draftCreate` before `todos/create` or `todos/upsert`
+- Use `todos_mcp/draftUpdate` before `todos/update`
+- Do not invent draft steps for:
+  - `todos/addComment`
+  - `todos/setStatus`
+  - `todos/assign`
+  - attachment endpoints
+
+Identifier strategy:
+- first `external_ref`
+- then `id`
+- then `nr`
+
+Warnings vs errors:
+- REST/MCP `errors` are blocking
+- REST/MCP `warnings` are advisory
+- If only warnings exist, surface them clearly and continue only when the
+  calling workflow explicitly allows it
+
+Attachment workflow:
+- upload through JSON using `filename`, `mime_type`, `content_base64`
+- download for LLM usage through `attachmentDownload` with `mode=base64`
+
+Output expected from the new session:
+- project scaffold
+- MCP server implementation
+- README
+- `.env.example`
+- simple smoke test examples

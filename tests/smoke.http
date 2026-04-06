@@ -1,0 +1,89 @@
+### Update both values together when switching to another REST deployment.
+@baseUrl = https://kasse.scoobu.org/REST/api.php
+@apiKey = CHANGE_ME
+@externalRef = smoke-001
+
+### Health
+GET {{baseUrl}}/todos/index
+X-API-Key: {{apiKey}}
+
+### Search Tickets
+GET {{baseUrl}}/todos_mcp/search?search=test
+X-API-Key: {{apiKey}}
+
+### List Open Tickets
+GET {{baseUrl}}/todos/list
+X-API-Key: {{apiKey}}
+
+### List Tickets by Status
+GET {{baseUrl}}/todos/list?status=neu&limit=5
+X-API-Key: {{apiKey}}
+
+### Analyze Ticket
+GET {{baseUrl}}/todos_mcp/analyze?external_ref={{externalRef}}
+X-API-Key: {{apiKey}}
+
+### Get Ticket Details
+GET {{baseUrl}}/todos/details?external_ref={{externalRef}}
+X-API-Key: {{apiKey}}
+
+### Draft Create
+POST {{baseUrl}}/todos_mcp/draftCreate
+X-API-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "title": "MCP smoke test ticket",
+  "beschreibung1": "Created from integration smoke test",
+  "external_ref": "{{externalRef}}"
+}
+
+### Create Ticket
+POST {{baseUrl}}/todos/create
+X-API-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "title": "MCP smoke test ticket",
+  "beschreibung1": "Created from integration smoke test",
+  "external_ref": "{{externalRef}}"
+}
+
+### Upsert Ticket
+POST {{baseUrl}}/todos/upsert
+X-API-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "title": "MCP smoke test ticket",
+  "beschreibung1": "Upserted from integration smoke test",
+  "external_ref": "{{externalRef}}"
+}
+
+### Draft Update
+POST {{baseUrl}}/todos_mcp/draftUpdate
+X-API-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "external_ref": "{{externalRef}}",
+  "beschreibung1": "Updated from integration smoke test"
+}
+
+### Update Ticket
+POST {{baseUrl}}/todos/update
+X-API-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "external_ref": "{{externalRef}}",
+  "beschreibung1": "Updated from integration smoke test"
+}
+
+### Ticket Activity
+GET {{baseUrl}}/todos/activity?external_ref={{externalRef}}
+X-API-Key: {{apiKey}}
+
+### Attachment List
+GET {{baseUrl}}/todos/attachmentList?external_ref={{externalRef}}
+X-API-Key: {{apiKey}}

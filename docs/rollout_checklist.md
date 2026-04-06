@@ -1,0 +1,27 @@
+# Rollout Checklist
+
+- Copy `.env.example` to `.env`.
+- Set `FIRMWARE_BASE_URL` to the target Todos REST deployment.
+- If no custom deployment is needed, keep the default `https://kasse.scoobu.org/REST/api.php`.
+- Set a valid `FIRMWARE_API_KEY` for that same deployment.
+- Leave `MCP_STDIO_ENABLED=true` for local MCP hosts by default.
+- Enable `MCP_HTTP_ENABLED=true` only when an authenticated HTTP endpoint is wanted.
+- Set `MCP_HTTP_BEARER_TOKEN` before exposing the HTTP transport.
+- Review and adjust `config/assignee-routing.json` or set `MCP_ASSIGNEE_ROUTING_PATH`.
+- Review `AGENTS.md`.
+- Review `mcp_reference/NEW_SESSION_BRIEF.txt`.
+- Review `mcp_reference/TOOL_MAPPING.json`.
+- Run `npm install`.
+- Run `npm run check`.
+- Run `npm run build`.
+- Run `npm run smoke:read`.
+- Verify that `tickets_list` returns the default open-ticket view and explicit status filters.
+- Verify that `assignees_list` returns usable responsibles and that `IT Abteilung` resolves to the intended person.
+- Run `SMOKE_ENABLE_WRITES=true SMOKE_HAUPTVERANTWORTLICHER=<id> npm run smoke:write` only when live writes are intended.
+- Run `npm run smoke:mcp:stdio`.
+- Run `npm run smoke:mcp:http`.
+- Run `SMOKE_ENABLE_WRITES=true SMOKE_HAUPTVERANTWORTLICHER=<id> npx tsx scripts/mcp_smoke.ts --transport stdio --mode write` when MCP write regression is intended.
+- Run `SMOKE_ENABLE_WRITES=true SMOKE_HAUPTVERANTWORTLICHER=<id> npx tsx scripts/mcp_smoke.ts --transport http --mode write` when MCP HTTP write regression is intended.
+- Optionally exercise the HTTP examples from `tests/smoke.http`.
+- For containerized HTTP operation, copy `.env.example` to `.env` and run `docker compose up --build -d`.
+- Validate read, draft, create, update and attachment flows against the live API.
