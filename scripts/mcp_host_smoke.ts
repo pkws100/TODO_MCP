@@ -64,6 +64,13 @@ async function runHostSmoke(client: Client): Promise<void> {
   ensure(!ticketsToday.isError, "tickets_today failed in host smoke.");
   log(`tickets_today: ${getContentText(ticketsToday)}`);
 
+  const ticketsBacklog = await client.callTool({
+    name: "tickets_backlog",
+    arguments: { assignee_hint: "IT Abteilung", limit: 5 },
+  }) as ToolCallResult;
+  ensure(!ticketsBacklog.isError, "tickets_backlog failed in host smoke.");
+  log(`tickets_backlog: ${getContentText(ticketsBacklog)}`);
+
   const ticketsNext = await client.callTool({
     name: "tickets_next",
     arguments: {},
@@ -106,6 +113,18 @@ async function runInvalidRoutingSmoke(client: Client, invalidRoutingPath: string
   const ticketsToday = await client.callTool({ name: "tickets_today", arguments: {} }) as ToolCallResult;
   ensure(!ticketsToday.isError, "tickets_today should still work without routing when no assignee filter is used.");
   log(`tickets_today: ${getContentText(ticketsToday)}`);
+
+  const ticketsBacklog = await client.callTool({
+    name: "tickets_backlog",
+    arguments: { assignee_hint: "IT Abteilung", limit: 5 },
+  }) as ToolCallResult;
+  ensure(ticketsBacklog.isError === true, "tickets_backlog should fail cleanly with invalid routing.");
+  const backlogText = getContentText(ticketsBacklog);
+  ensure(
+    backlogText.includes(invalidRoutingPath) || backlogText.toLowerCase().includes("assignee routing file"),
+    "tickets_backlog error should mention the routing file problem.",
+  );
+  log(`tickets_backlog invalid-routing: ${backlogText}`);
 
   const ticketsNext = await client.callTool({ name: "tickets_next", arguments: {} }) as ToolCallResult;
   ensure(!ticketsNext.isError, "tickets_next should still work without routing when no assignee filter is used.");

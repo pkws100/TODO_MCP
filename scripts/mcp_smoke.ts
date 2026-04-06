@@ -240,7 +240,7 @@ async function startHttpServer(): Promise<HttpServerHandle> {
 
 async function runReadChecks(client: Client): Promise<void> {
   const tools = await client.listTools();
-  ensure(tools.tools.length === 20, `Expected 20 tools, got ${tools.tools.length}.`);
+  ensure(tools.tools.length === 21, `Expected 21 tools, got ${tools.tools.length}.`);
   log(`tools/list: ${tools.tools.length} tools`);
 
   const health = await client.callTool({ name: "health", arguments: {} }) as ToolCallResult;
@@ -288,6 +288,13 @@ async function runReadChecks(client: Client): Promise<void> {
   }) as ToolCallResult;
   assertHasModelFriendlyText("tickets_today IT", ticketsTodayIt);
   log(`tickets_today IT: ${getContentText(ticketsTodayIt)}`);
+
+  const ticketsBacklogIt = await client.callTool({
+    name: "tickets_backlog",
+    arguments: { assignee_hint: "IT Abteilung", limit: 5 },
+  }) as ToolCallResult;
+  assertHasModelFriendlyText("tickets_backlog IT", ticketsBacklogIt);
+  log(`tickets_backlog IT: ${getContentText(ticketsBacklogIt)}`);
 
   const ticketsNext = await client.callTool({
     name: "tickets_next",

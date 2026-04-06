@@ -76,10 +76,19 @@ ChatGPT.
 - Oeffnen Sie einen neuen Chat in ChatGPT Web.
 - Waehlen Sie Ihre Draft-App aus.
 - Testen Sie zuerst einen Read-Call wie `health`.
+- Fuer offene Tickets einer konkreten Person oder Abteilung sollte der Host
+  spaeter `tickets_backlog` statt `tickets_next` verwenden.
 - Fuer offene Tickets sollte der Host spaeter `tickets_list` statt
   `tickets_search` verwenden.
 - Testen Sie erst danach kontrolliert Schreibaktionen.
 - Pruefen Sie, ob ChatGPT fuer schreibende Tools eine Bestaetigung verlangt.
+
+## Beispiel-Prompts fuer Routing-Tests
+
+- `Welche offenen Tickets hat Herr Pittroff?`
+- `Welche offenen Tickets liegen fuer die IT Abteilung an?`
+- `Was ist das naechste Ticket fuer Herr Pittroff?`
+- `Was haben wir heute fuer Herr Pittroff zu tun?`
 
 ## Troubleshooting
 

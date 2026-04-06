@@ -44,6 +44,14 @@ This document is the human-readable companion to `mcp_reference/TOOL_MAPPING.jso
     - `days_ahead`
     - `owner_id`
     - `assignee_hint`
+- `tickets_backlog` is the assignee-specific open backlog tool:
+  - required filters:
+    - `owner_id`
+    - or `assignee_hint`
+  - default scope: all open tickets for exactly one resolved responsible
+  - ordering:
+    - tickets with deadline by earliest deadline first
+    - tickets without deadline afterwards by `nr`
 - `tickets_next` is the next-task suggestion tool:
   - default scope: one next open ticket per responsible person
   - optional filters:

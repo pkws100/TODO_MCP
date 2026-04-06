@@ -63,6 +63,35 @@ export const ticketsTodayInputShape = {
 };
 export const ticketsTodayInputSchema = z.object(ticketsTodayInputShape).passthrough();
 
+export const ticketsBacklogInputShape = {
+  assignee_hint: z.string().min(1).optional(),
+  owner_id: identifierValueSchema.optional(),
+  limit: z.number().int().positive().max(100).optional(),
+  start: z.number().int().min(0).optional(),
+  payload: payloadRecordSchema.optional(),
+};
+export const ticketsBacklogInputSchema = z.object(ticketsBacklogInputShape).passthrough().superRefine((value, ctx) => {
+  if (value.assignee_hint === undefined && value.owner_id === undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Provide assignee_hint or owner_id for the backlog request.",
+    });
+  }
+
+  if (value.owner_id !== undefined) {
+    const parsedOwnerId = typeof value.owner_id === "number"
+      ? value.owner_id
+      : Number(value.owner_id);
+
+    if (!Number.isFinite(parsedOwnerId) || parsedOwnerId <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "owner_id must be a positive numeric identifier.",
+      });
+    }
+  }
+});
+
 export const ticketsNextInputShape = {
   after_days: z.number().int().min(0).max(30).optional(),
   assignee_hint: z.string().min(1).optional(),

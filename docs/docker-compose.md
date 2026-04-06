@@ -118,8 +118,9 @@ Healthcheck ruft intern den geschuetzten HTTP-Endpunkt mit
 
 1. Testen Sie zuerst den Health-Endpunkt mit Bearer-Token.
 2. Testen Sie danach `health` und `assignees_list`.
-3. Testen Sie fuer deadline-nahe Aufgaben bevorzugt `tickets_today` und fuer
-   offene Tickets `tickets_list`.
+3. Testen Sie fuer deadline-nahe Aufgaben bevorzugt `tickets_today`, fuer
+   offene Tickets einer Person `tickets_backlog` und fuer allgemeine offene
+   Tickets `tickets_list`.
 4. Fuehren Sie Write-Calls erst aus, wenn `FIRMWARE_BASE_URL`,
    `FIRMWARE_API_KEY` und der Zielkontext bewusst gesetzt wurden.
 

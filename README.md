@@ -31,6 +31,7 @@ The server now supports two transport modes:
 - `health`
 - `assignees_list`
 - `tickets_today`
+- `tickets_backlog`
 - `tickets_next`
 - `tickets_list`
 - `tickets_search`
@@ -55,13 +56,18 @@ The server now supports two transport modes:
   Provides a safe, reusable instruction flow for identifier resolution, draft
   validation, mutation, warning/error handling and post-mutation re-read.
 
-## Search vs Today vs Next vs List
+## Search vs Today vs Backlog vs Next vs List
 
 - Use `tickets_today` for deadline-focused questions like `Was haben wir heute zu tun?`,
   `Was ist heute faellig?` or `What is due today?`.
 - `tickets_today` returns open tickets that are overdue, due today or due
   within the next `3` days, and it can be narrowed with `assignee_hint` or
   `owner_id`.
+- Use `tickets_backlog` for questions like `Welche offenen Tickets hat Herr Pittroff?`,
+  `Welche offenen Tickets liegen fuer IT an?` or `Show the open backlog for IT.`.
+- `tickets_backlog` returns the full open backlog for one filtered assignee,
+  team or department and sorts by deadline first, then by ticket number for
+  entries without deadline.
 - Use `tickets_next` for questions like `Was ist das naechste Ticket?`,
   `Wer kann als naechstes was machen?` or `What should we do next?`.
 - `tickets_next` returns one next open ticket per responsible person by
@@ -127,6 +133,7 @@ Natural-language examples that should now map cleanly through the helper layer:
 - `Erstelle ein Ticket fuer die IT Abteilung, dass meine Kasse einen schwarzen Bildschirm zeigt.`
 - `Was haben wir heute zu tun?`
 - `Was liegt heute fuer die IT Abteilung an?`
+- `Welche offenen Tickets hat Herr Pittroff?`
 - `Was ist das naechste Ticket?`
 - `Wer hat als naechstes was zu tun?`
 - `Zeig mir alle Tickets.`
@@ -367,9 +374,10 @@ the target system.
 `smoke:mcp:stdio` and `smoke:mcp:http` verify the built MCP server over both
 transports and check that read-tool `content` contains model-friendly summaries
 instead of only the raw Firmware API message. They now also verify that
-deadline-focused overviews work through `tickets_today`, open-ticket overviews
-and next-task overviews work through `tickets_next`, open-ticket overviews work
-through `tickets_list` instead of keyword search, and that
+deadline-focused overviews work through `tickets_today`, assignee-specific
+open backlogs work through `tickets_backlog`, next-task overviews work through
+`tickets_next`, open-ticket overviews work through `tickets_list` instead of
+keyword search, and that
 `assignees_list` plus `assignee_hint` make department-aware ticket creation
 possible. The MCP write smokes also exercise helper-field mapping for comments,
 assignment, attachments and closing notes.

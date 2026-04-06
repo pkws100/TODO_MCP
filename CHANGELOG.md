@@ -12,11 +12,12 @@ baseline.
 
 ### Highlights
 
-- Complete MCP surface with 18 tools plus the `ticket_workflow` prompt
+- Complete MCP surface with 21 tools plus the `ticket_workflow` prompt
 - Local `STDIO` transport for Claude Desktop, LM Studio and similar hosts
 - Optional authenticated `Streamable HTTP` transport for LAN and server use
 - Docker and Docker Compose runtime for HTTP deployments
 - Status-aware ticket overviews through `tickets_list`
+- Assignee-specific open-ticket backlogs through `tickets_backlog`
 - Assignee discovery and routing through `assignees_list`
 - Mandatory draft validation for create, upsert and update
 - Post-mutation ticket re-read and validation across write tools
@@ -30,8 +31,9 @@ baseline.
 ### Included Capability Set
 
 - Read flows:
-  - health, ticket listing, ticket search, details, analysis, activity,
-    customer search, attachment listing
+  - health, deadline-aware ticket views, assignee backlog views, ticket
+    listing, ticket search, details, analysis, activity, customer search,
+    attachment listing
 - Write flows:
   - create, upsert, update, assign, add comment, upload attachment, delete
     attachment, download attachment as base64, set status

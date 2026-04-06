@@ -27,6 +27,11 @@ Required behavior:
 - Parse and normalize the REST envelope
 - Expose MCP tools for search, read, create, update, status, assignment,
   comments and attachments
+- Distinguish between:
+  - deadline-focused open work through `tickets_today`
+  - assignee-specific open backlog through `tickets_backlog`
+  - next-task suggestions through `tickets_next`
+  - generic open-ticket listing through `tickets_list`
 - Use `https://kasse.scoobu.org/REST/api.php` as the default base URL in
   `.env.example` and docs
 

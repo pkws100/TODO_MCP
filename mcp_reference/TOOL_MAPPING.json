@@ -30,6 +30,13 @@
       "purpose": "Deadline-aware overview of open tickets that are overdue, due today or due soon, with optional assignee filtering"
     },
     {
+      "tool_name": "tickets_backlog",
+      "method": "GET",
+      "path": "/todos/list",
+      "draft_required": false,
+      "purpose": "Full open-ticket backlog for one selected assignee, team or department with deadline-first ordering"
+    },
+    {
       "tool_name": "tickets_next",
       "method": "GET",
       "path": "/todos/list",

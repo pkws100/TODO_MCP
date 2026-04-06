@@ -168,6 +168,9 @@ vollstaendig.
 - Fragen Sie danach bewusst: `Was haben wir heute zu tun?`
 - Fuer diesen Fall soll das Modell `tickets_today` verwenden, nicht
   `tickets_search`.
+- Fragen Sie danach bewusst: `Welche offenen Tickets hat Herr Pittroff?`
+- Fuer diesen Fall soll das Modell `tickets_backlog` mit `assignee_hint`
+  verwenden, nicht `tickets_next`.
 - Fragen Sie danach bewusst: `Was ist das naechste Ticket?`
 - Fuer diesen Fall soll das Modell `tickets_next` verwenden, nicht
   `tickets_search`.
@@ -189,6 +192,8 @@ mitzugeben:
 - `Zeig mir die verfuegbaren Verantwortlichen. Nutze assignees_list.`
 - `Was haben wir heute zu tun? Nutze tickets_today.`
 - `Was liegt heute fuer die IT Abteilung an? Nutze tickets_today mit assignee_hint.`
+- `Welche offenen Tickets hat Herr Pittroff? Nutze tickets_backlog mit assignee_hint.`
+- `Welche offenen Tickets liegen fuer die IT Abteilung an? Nutze tickets_backlog mit assignee_hint.`
 - `Was ist das naechste Ticket? Nutze tickets_next.`
 - `Wer hat als naechstes was zu tun? Nutze tickets_next ohne Filter.`
 - `Was ist das naechste Ticket fuer Herr Pittroff? Nutze tickets_next mit assignee_hint.`
@@ -220,6 +225,8 @@ mitzugeben:
   `Authorization`-Header.
 - Wenn Deadline-Fragen falsch als Suche behandelt werden, weisen Sie das Modell
   explizit auf `tickets_today` hin.
+- Wenn personenbezogene offene Ticketlisten falsch als Next-Task-Frage
+  behandelt werden, weisen Sie das Modell explizit auf `tickets_backlog` hin.
 - Wenn Nachfolge- oder Kapazitaetsfragen falsch als Suche behandelt werden,
   weisen Sie das Modell explizit auf `tickets_next` hin.
 - Wenn Anfragen die lokale Modell-Session ueberladen, reduzieren Sie die

@@ -106,6 +106,9 @@ Praktisch bedeutet das:
 - Fragen Sie Claude zuerst nach einem sicheren Read-Call wie `health`.
 - Fragen Sie danach zuerst `Was haben wir heute zu tun?`, damit das Modell
   `tickets_today` fuer Deadline-Fragen nutzt.
+- Fragen Sie danach auch `Welche offenen Tickets hat Herr Pittroff?`, damit
+  das Modell `tickets_backlog` fuer personenspezifische offene Bestandsfragen
+  nutzt.
 - Fragen Sie danach auch `Was ist das naechste Ticket?`, damit das Modell
   `tickets_next` fuer Next-Task-Fragen nutzt.
 - Fragen Sie danach zuerst `Welche Tickets sind offen?`, damit das Modell
@@ -119,6 +122,9 @@ Praktisch bedeutet das:
 - Fuer Deadline-Fragen bevorzugen Sie Prompts wie `Was haben wir heute zu tun?`
   oder `Was liegt heute fuer Bearbeiter X an?`, damit Claude `tickets_today`
   statt Volltextsuche nutzt.
+- Fuer offene Ticketlisten pro Bearbeiter bevorzugen Sie Prompts wie
+  `Welche offenen Tickets hat Herr Pittroff?`, damit Claude `tickets_backlog`
+  statt `tickets_next` nutzt.
 - Fuer Nachfolge-Fragen bevorzugen Sie Prompts wie `Was ist das naechste Ticket?`
   oder `Wer hat als naechstes was zu tun?`, damit Claude `tickets_next`
   statt Volltextsuche nutzt.
