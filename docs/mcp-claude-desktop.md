@@ -104,12 +104,17 @@ Praktisch bedeutet das:
 ## Test nach der Einbindung
 
 - Fragen Sie Claude zuerst nach einem sicheren Read-Call wie `health`.
+- Fragen Sie danach zuerst `Was haben wir heute zu tun?`, damit das Modell
+  `tickets_today` fuer Deadline-Fragen nutzt.
 - Fragen Sie danach zuerst `Welche Tickets sind offen?`, damit das Modell
   `tickets_list` fuer offene Tickets nutzt.
 - Nutzen Sie `tickets_search` anschliessend nur fuer echte Stichwortsuche.
 - Fuer Schreibaktionen bevorzugen Sie Prompts, die die MCP-Hilfsfelder
   widerspiegeln, zum Beispiel `close_note`, `comment`, `participant_ids` oder
   `content_type`.
+- Fuer Deadline-Fragen bevorzugen Sie Prompts wie `Was haben wir heute zu tun?`
+  oder `Was liegt heute fuer Bearbeiter X an?`, damit Claude `tickets_today`
+  statt Volltextsuche nutzt.
 - Pruefen Sie, ob die Tools sichtbar sind und aufrufbar werden.
 - Fuehren Sie Schreibaktionen erst aus, wenn der Ziel-Key und die Ziel-REST-URL
   bewusst gesetzt wurden.

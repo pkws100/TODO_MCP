@@ -165,6 +165,9 @@ vollstaendig.
 
 - Starten Sie einen Chat mit einem Modell, das Toolnutzung gut unterstuetzt.
 - Testen Sie zuerst `health`.
+- Fragen Sie danach bewusst: `Was haben wir heute zu tun?`
+- Fuer diesen Fall soll das Modell `tickets_today` verwenden, nicht
+  `tickets_search`.
 - Fragen Sie danach bewusst: `Welche Tickets sind offen?`
 - Fuer diesen Fall soll das Modell `tickets_list` verwenden, nicht
   `tickets_search` mit dem Wort `offen`.
@@ -179,6 +182,8 @@ Fuer gute Ergebnisse mit lokalen Modellen hilft es, die Toolabsicht kurz
 mitzugeben:
 
 - `Zeig mir die verfuegbaren Verantwortlichen. Nutze assignees_list.`
+- `Was haben wir heute zu tun? Nutze tickets_today.`
+- `Was liegt heute fuer die IT Abteilung an? Nutze tickets_today mit assignee_hint.`
 - `Welche Tickets sind offen? Nutze tickets_list fuer offene Tickets.`
 - `Zeig mir Tickets mit Status wartet. Nutze tickets_list.`
 - `Suche Tickets mit rollout. Nutze tickets_search nur fuer Stichwortsuche.`
@@ -203,6 +208,8 @@ mitzugeben:
 - Wenn der LAN-Server nicht verbunden wird, pruefen Sie `url`,
   `MCP_HTTP_BASE_PATH`, Firewall, Portfreigabe und den Bearer-Token im
   `Authorization`-Header.
+- Wenn Deadline-Fragen falsch als Suche behandelt werden, weisen Sie das Modell
+  explizit auf `tickets_today` hin.
 - Wenn Anfragen die lokale Modell-Session ueberladen, reduzieren Sie die
   Parallelitaet und nutzen Sie zunaechst kurze, klare Tool-Prompts.
 - Wenn die REST-Verbindung scheitert, pruefen Sie `FIRMWARE_BASE_URL` und

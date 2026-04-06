@@ -15,6 +15,10 @@ X-API-Key: {{apiKey}}
 GET {{baseUrl}}/todos/list
 X-API-Key: {{apiKey}}
 
+### Today Window Source Data
+GET {{baseUrl}}/todos/list?limit=20
+X-API-Key: {{apiKey}}
+
 ### List Tickets by Status
 GET {{baseUrl}}/todos/list?status=neu&limit=5
 X-API-Key: {{apiKey}}

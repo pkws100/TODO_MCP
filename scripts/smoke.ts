@@ -132,6 +132,63 @@ function logWarnings(...warningGroups: Array<readonly { code: string | number | 
   }
 }
 
+function normalizeLookup(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function normalizeStatus(value: unknown): string | null {
+  const text = stringValue(value);
+  if (text === null) {
+    return null;
+  }
+
+  const normalized = normalizeLookup(text);
+  switch (normalized) {
+    case "new":
+      return "neu";
+    case "in bearbeitung":
+    case "in progress":
+      return "in_bearbeitung";
+    case "waiting":
+      return "wartet";
+    case "done":
+    case "completed":
+      return "erledigt";
+    case "cancelled":
+    case "canceled":
+      return "abgebrochen";
+    default:
+      return normalized.replace(/\s+/g, "_");
+  }
+}
+
+function parseDeadlineDate(record: Record<string, unknown>): Date | null {
+  const candidate = stringValue(record.deadline) ?? stringValue(record.deadline_date) ?? stringValue(record.deadline_iso);
+  if (!candidate) {
+    return null;
+  }
+
+  const dateOnly = candidate.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? candidate;
+  const match = dateOnly.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+
+  const parsed = Date.parse(candidate);
+  return Number.isNaN(parsed) ? null : new Date(parsed);
+}
+
+function isOpenStatus(value: unknown): boolean {
+  const status = normalizeStatus(value);
+  return status === "neu" || status === "in_bearbeitung" || status === "wartet";
+}
+
 async function runReadSmoke(client: FirmwareRestClient): Promise<void> {
   const health = await client.get("/todos/index");
   assertSuccessfulResponse(health, "Health smoke check failed.");
@@ -152,6 +209,26 @@ async function runReadSmoke(client: FirmwareRestClient): Promise<void> {
   const listWartet = await client.get("/todos/list", { status: "wartet", limit: 3 });
   assertSuccessfulResponse(listWartet, "Status list smoke check for wartet failed.");
   log(`tickets_list wartet: ${listWartet.message}`);
+
+  const todayWindowItems = asRecordArray(asRecord(listOpen.data)?.items).filter((item) => {
+    if (!isOpenStatus(item.status_label ?? item.status)) {
+      return false;
+    }
+
+    const deadline = parseDeadlineDate(item);
+    if (!deadline) {
+      return false;
+    }
+
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const latest = new Date(todayStart);
+    latest.setDate(latest.getDate() + 3);
+    const deadlineStart = new Date(deadline.getFullYear(), deadline.getMonth(), deadline.getDate());
+
+    return deadlineStart.getTime() <= latest.getTime();
+  });
+  log(`tickets_today source window: ${todayWindowItems.length} open tickets with deadline in the next 3 days or overdue.`);
 
   const dashboard = await client.get("/todos/dashboard");
   assertSuccessfulResponse(dashboard, "Dashboard smoke check failed.");

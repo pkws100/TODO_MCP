@@ -45,6 +45,14 @@ MCP_HTTP_BEARER_TOKEN=CHANGE_ME
 3. Optional koennen Sie weitere Werte wie `MCP_HTTP_PORT`,
    `FIRMWARE_TIMEOUT_MS` oder `LOG_LEVEL` anpassen.
 
+Die Standard-Routing-Datei fuer `assignees_list` und assignee-basierte Tools
+ist im Image bereits enthalten unter:
+
+- `/app/config/assignee-routing.json`
+
+Ohne Override nutzt der Container weiterhin den Default
+`MCP_ASSIGNEE_ROUTING_PATH=config/assignee-routing.json`.
+
 ## Standardstart mit LAN-Freigabe
 
 Der Standard-Compose-Weg startet den HTTP-Transport und published den Port
@@ -109,15 +117,29 @@ Healthcheck ruft intern den geschuetzten HTTP-Endpunkt mit
 ## Test nach dem Start
 
 1. Testen Sie zuerst den Health-Endpunkt mit Bearer-Token.
-2. Testen Sie danach `health` und fuer offene Tickets bevorzugt `tickets_list`.
-3. Fuehren Sie Write-Calls erst aus, wenn `FIRMWARE_BASE_URL`,
+2. Testen Sie danach `health` und `assignees_list`.
+3. Testen Sie fuer deadline-nahe Aufgaben bevorzugt `tickets_today` und fuer
+   offene Tickets `tickets_list`.
+4. Fuehren Sie Write-Calls erst aus, wenn `FIRMWARE_BASE_URL`,
    `FIRMWARE_API_KEY` und der Zielkontext bewusst gesetzt wurden.
 
 ## Wichtige Hinweise
 
 - Der Containerpfad ist fuer HTTP gedacht, nicht fuer lokale STDIO-Hosts.
 - `MCP_HTTP_BEARER_TOKEN` ist Pflicht, sobald HTTP aktiv ist.
+- Fuer kundenspezifisches Assignee-Routing koennen Sie entweder
+  `config/assignee-routing.json` in den Container mounten oder
+  `MCP_ASSIGNEE_ROUTING_PATH` auf einen anderen Containerpfad setzen.
 - Fuer echte Internet-Freigabe sollten Sie einen Reverse Proxy mit TLS vor den
   Container setzen.
 - Docker erleichtert spaeteres Remote-Hosting, ersetzt aber keine
   Produktionshaertung fuer ChatGPT oder oeffentliche Connector-Nutzung.
+
+## Troubleshooting
+
+- Wenn `assignees_list` oder assignee-basierte Tools im Container mit
+  `ENOENT /app/config/assignee-routing.json` fehlschlagen, wurde meist ein
+  altes Image ohne `config/`-Verzeichnis gestartet. Bauen Sie das Image mit
+  `docker compose up --build` neu.
+- Wenn Sie eine eigene Routing-Datei verwenden, pruefen Sie den Containerpfad
+  in `MCP_ASSIGNEE_ROUTING_PATH` und den zugehoerigen Mount.

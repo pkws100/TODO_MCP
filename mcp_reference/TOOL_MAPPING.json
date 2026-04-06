@@ -23,6 +23,13 @@
       "purpose": "List available responsibles and alias-based assignee routing data"
     },
     {
+      "tool_name": "tickets_today",
+      "method": "GET",
+      "path": "/todos/list",
+      "draft_required": false,
+      "purpose": "Deadline-aware overview of open tickets that are overdue, due today or due soon, with optional assignee filtering"
+    },
+    {
       "tool_name": "tickets_list",
       "method": "GET",
       "path": "/todos/list",

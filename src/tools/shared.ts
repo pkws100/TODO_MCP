@@ -52,6 +52,16 @@ export const listInputShape = {
 };
 export const listInputSchema = z.object(listInputShape).passthrough();
 
+export const ticketsTodayInputShape = {
+  days_ahead: z.number().int().min(0).max(30).optional(),
+  assignee_hint: z.string().min(1).optional(),
+  owner_id: identifierValueSchema.optional(),
+  limit: z.number().int().positive().max(100).optional(),
+  start: z.number().int().min(0).optional(),
+  payload: payloadRecordSchema.optional(),
+};
+export const ticketsTodayInputSchema = z.object(ticketsTodayInputShape).passthrough();
+
 export const identifierInputShape = {
   external_ref: identifierValueSchema.optional(),
   id: identifierValueSchema.optional(),

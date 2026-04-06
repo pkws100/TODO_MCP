@@ -53,6 +53,13 @@ async function runHostSmoke(client: Client): Promise<void> {
   ensure(!ticketsList.isError, "tickets_list failed in host smoke.");
   log(`tickets_list: ${getContentText(ticketsList)}`);
 
+  const ticketsToday = await client.callTool({
+    name: "tickets_today",
+    arguments: { assignee_hint: "IT Abteilung", days_ahead: 3 },
+  }) as ToolCallResult;
+  ensure(!ticketsToday.isError, "tickets_today failed in host smoke.");
+  log(`tickets_today: ${getContentText(ticketsToday)}`);
+
   const assigneesList = await client.callTool({ name: "assignees_list", arguments: {} }) as ToolCallResult;
   ensure(!assigneesList.isError, "assignees_list failed in host smoke.");
   log(`assignees_list: ${getContentText(assigneesList)}`);
@@ -80,6 +87,10 @@ async function runInvalidRoutingSmoke(client: Client, invalidRoutingPath: string
   const ticketsList = await client.callTool({ name: "tickets_list", arguments: {} }) as ToolCallResult;
   ensure(!ticketsList.isError, "tickets_list should still work with invalid routing.");
   log(`tickets_list: ${getContentText(ticketsList)}`);
+
+  const ticketsToday = await client.callTool({ name: "tickets_today", arguments: {} }) as ToolCallResult;
+  ensure(!ticketsToday.isError, "tickets_today should still work without routing when no assignee filter is used.");
+  log(`tickets_today: ${getContentText(ticketsToday)}`);
 
   const assigneesList = await client.callTool({ name: "assignees_list", arguments: {} }) as ToolCallResult;
   ensure(assigneesList.isError === true, "assignees_list should fail cleanly with invalid routing.");

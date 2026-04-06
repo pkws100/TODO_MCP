@@ -37,6 +37,13 @@ This document is the human-readable companion to `mcp_reference/TOOL_MAPPING.jso
     `attachment_id`
 - `assignees_list` exposes available and inferred responsibles for user-facing
   lookup and routing
+- `tickets_today` is the deadline-aware overview tool:
+  - default scope: open tickets that are overdue, due today or due within the
+    next `3` days
+  - optional filters:
+    - `days_ahead`
+    - `owner_id`
+    - `assignee_hint`
 - `tickets_list` is the status-aware overview tool:
   - use no `status` for the current open-ticket list
   - supported documented active statuses:
