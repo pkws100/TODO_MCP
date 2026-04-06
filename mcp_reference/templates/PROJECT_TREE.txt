@@ -20,6 +20,7 @@ firmware-todos-mcp-server/
       assignees_list.ts
       health.ts
       tickets_today.ts
+      tickets_next.ts
       tickets_list.ts
       tickets_search.ts
       tickets_analyze.ts

@@ -16,7 +16,7 @@ export function registerTicketsListTool(server: McpServer, context: ToolContext)
     "tickets_list",
     {
       title: "Ticket List",
-      description: "List tickets for overview and status-based discovery through /todos/list.",
+      description: "List tickets for overview and status-based discovery through /todos/list. Use scope=open|all for open-only vs full-ticket overviews.",
       inputSchema: listInputShape,
     },
     async (input) =>

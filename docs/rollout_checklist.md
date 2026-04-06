@@ -17,7 +17,10 @@
 - Run `npm run smoke:read`.
 - Verify that `tickets_today` returns overdue, today-due and near-deadline open tickets.
 - Verify that `tickets_today` can narrow the result by `assignee_hint` or `owner_id`.
+- Verify that `tickets_next` returns one next task per responsible person by default.
+- Verify that `tickets_next` can narrow the result by `assignee_hint` or `owner_id`.
 - Verify that `tickets_list` returns the default open-ticket view and explicit status filters.
+- Verify that `tickets_list` with `scope: "all"` returns a merged view across open and closed statuses.
 - Verify that `assignees_list` returns usable responsibles and that `IT Abteilung` resolves to the intended person.
 - Run `SMOKE_ENABLE_WRITES=true SMOKE_HAUPTVERANTWORTLICHER=<id> npm run smoke:write` only when live writes are intended.
 - Run `npm run smoke:mcp:stdio`.

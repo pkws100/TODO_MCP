@@ -168,9 +168,14 @@ vollstaendig.
 - Fragen Sie danach bewusst: `Was haben wir heute zu tun?`
 - Fuer diesen Fall soll das Modell `tickets_today` verwenden, nicht
   `tickets_search`.
+- Fragen Sie danach bewusst: `Was ist das naechste Ticket?`
+- Fuer diesen Fall soll das Modell `tickets_next` verwenden, nicht
+  `tickets_search`.
 - Fragen Sie danach bewusst: `Welche Tickets sind offen?`
 - Fuer diesen Fall soll das Modell `tickets_list` verwenden, nicht
   `tickets_search` mit dem Wort `offen`.
+- Fragen Sie danach bewusst: `Zeig mir alle Tickets.`
+- Fuer diesen Fall soll das Modell `tickets_list` mit `scope: "all"` verwenden.
 - Nutzen Sie `tickets_search` nur fuer echte Stichwortsuche wie
   `Suche Tickets mit rollout`.
 - Beobachten Sie die Tool-Bestaetigungen von LM Studio und pruefen Sie die
@@ -184,7 +189,12 @@ mitzugeben:
 - `Zeig mir die verfuegbaren Verantwortlichen. Nutze assignees_list.`
 - `Was haben wir heute zu tun? Nutze tickets_today.`
 - `Was liegt heute fuer die IT Abteilung an? Nutze tickets_today mit assignee_hint.`
+- `Was ist das naechste Ticket? Nutze tickets_next.`
+- `Wer hat als naechstes was zu tun? Nutze tickets_next ohne Filter.`
+- `Was ist das naechste Ticket fuer Herr Pittroff? Nutze tickets_next mit assignee_hint.`
 - `Welche Tickets sind offen? Nutze tickets_list fuer offene Tickets.`
+- `Zeig mir alle Tickets. Nutze tickets_list mit scope all.`
+- `Zeig mir die komplette Aufgabe von Ticket 58. Nutze tickets_get mit full_description.`
 - `Zeig mir Tickets mit Status wartet. Nutze tickets_list.`
 - `Suche Tickets mit rollout. Nutze tickets_search nur fuer Stichwortsuche.`
 - `Erstelle ein Ticket fuer die IT Abteilung, dass meine Kasse einen schwarzen Bildschirm zeigt. Nutze tickets_create mit assignee_hint.`
@@ -210,6 +220,8 @@ mitzugeben:
   `Authorization`-Header.
 - Wenn Deadline-Fragen falsch als Suche behandelt werden, weisen Sie das Modell
   explizit auf `tickets_today` hin.
+- Wenn Nachfolge- oder Kapazitaetsfragen falsch als Suche behandelt werden,
+  weisen Sie das Modell explizit auf `tickets_next` hin.
 - Wenn Anfragen die lokale Modell-Session ueberladen, reduzieren Sie die
   Parallelitaet und nutzen Sie zunaechst kurze, klare Tool-Prompts.
 - Wenn die REST-Verbindung scheitert, pruefen Sie `FIRMWARE_BASE_URL` und

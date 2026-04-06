@@ -30,11 +30,18 @@
       "purpose": "Deadline-aware overview of open tickets that are overdue, due today or due soon, with optional assignee filtering"
     },
     {
+      "tool_name": "tickets_next",
+      "method": "GET",
+      "path": "/todos/list",
+      "draft_required": false,
+      "purpose": "Next-task overview per assignee or for one selected assignee after the current today window"
+    },
+    {
       "tool_name": "tickets_list",
       "method": "GET",
       "path": "/todos/list",
       "draft_required": false,
-      "purpose": "Status-aware ticket overview and open-ticket listing"
+      "purpose": "Status-aware ticket overview with open-ticket default and optional scope=all merged listing"
     },
     {
       "tool_name": "tickets_search",

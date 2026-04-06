@@ -31,6 +31,7 @@ The server now supports two transport modes:
 - `health`
 - `assignees_list`
 - `tickets_today`
+- `tickets_next`
 - `tickets_list`
 - `tickets_search`
 - `tickets_analyze`
@@ -54,15 +55,23 @@ The server now supports two transport modes:
   Provides a safe, reusable instruction flow for identifier resolution, draft
   validation, mutation, warning/error handling and post-mutation re-read.
 
-## Search vs Today vs List
+## Search vs Today vs Next vs List
 
 - Use `tickets_today` for deadline-focused questions like `Was haben wir heute zu tun?`,
   `Was ist heute faellig?` or `What is due today?`.
 - `tickets_today` returns open tickets that are overdue, due today or due
   within the next `3` days, and it can be narrowed with `assignee_hint` or
   `owner_id`.
+- Use `tickets_next` for questions like `Was ist das naechste Ticket?`,
+  `Wer kann als naechstes was machen?` or `What should we do next?`.
+- `tickets_next` returns one next open ticket per responsible person by
+  default, or one next ticket for a filtered assignee when `assignee_hint` or
+  `owner_id` is set.
 - Use `tickets_list` for open-ticket overviews, status-based listing and
   questions like `Welche Tickets sind offen?`.
+- Use `tickets_list` with `scope: "all"` for questions like `Zeig mir alle Tickets.`
+- Use `tickets_get` with `full_description: true` when the user explicitly asks
+  for the complete task text or full note of one ticket.
 - Use `tickets_search` only for keyword, title or content search.
 - Use `assignees_list` when the user asks for available responsibles or names a
   team instead of a numeric `hauptverantwortlicher`.
@@ -118,9 +127,14 @@ Natural-language examples that should now map cleanly through the helper layer:
 - `Erstelle ein Ticket fuer die IT Abteilung, dass meine Kasse einen schwarzen Bildschirm zeigt.`
 - `Was haben wir heute zu tun?`
 - `Was liegt heute fuer die IT Abteilung an?`
+- `Was ist das naechste Ticket?`
+- `Wer hat als naechstes was zu tun?`
+- `Zeig mir alle Tickets.`
+- `Zeig mir die komplette Aufgabe von Ticket 58.`
 - `Markiere Ticket 99 als erledigt und fuege eine Abschlussnotiz hinzu.`
 - `Create a ticket for IT: the cash register shows a black screen.`
 - `What is due today for IT?`
+- `What should we do next?`
 - `Mark ticket 99 as done and include a closing note.`
 
 ## Draft Rules
@@ -354,7 +368,8 @@ the target system.
 transports and check that read-tool `content` contains model-friendly summaries
 instead of only the raw Firmware API message. They now also verify that
 deadline-focused overviews work through `tickets_today`, open-ticket overviews
-work through `tickets_list` instead of keyword search, and that
+and next-task overviews work through `tickets_next`, open-ticket overviews work
+through `tickets_list` instead of keyword search, and that
 `assignees_list` plus `assignee_hint` make department-aware ticket creation
 possible. The MCP write smokes also exercise helper-field mapping for comments,
 assignment, attachments and closing notes.

@@ -240,7 +240,7 @@ async function startHttpServer(): Promise<HttpServerHandle> {
 
 async function runReadChecks(client: Client): Promise<void> {
   const tools = await client.listTools();
-  ensure(tools.tools.length === 19, `Expected 19 tools, got ${tools.tools.length}.`);
+  ensure(tools.tools.length === 20, `Expected 20 tools, got ${tools.tools.length}.`);
   log(`tools/list: ${tools.tools.length} tools`);
 
   const health = await client.callTool({ name: "health", arguments: {} }) as ToolCallResult;
@@ -268,6 +268,13 @@ async function runReadChecks(client: Client): Promise<void> {
   assertHasModelFriendlyText("tickets_list", ticketsList);
   log(`tickets_list: ${getContentText(ticketsList)}`);
 
+  const ticketsListAll = await client.callTool({
+    name: "tickets_list",
+    arguments: { scope: "all", limit: 5 },
+  }) as ToolCallResult;
+  assertHasModelFriendlyText("tickets_list all", ticketsListAll);
+  log(`tickets_list all: ${getContentText(ticketsListAll)}`);
+
   const ticketsToday = await client.callTool({
     name: "tickets_today",
     arguments: {},
@@ -281,6 +288,20 @@ async function runReadChecks(client: Client): Promise<void> {
   }) as ToolCallResult;
   assertHasModelFriendlyText("tickets_today IT", ticketsTodayIt);
   log(`tickets_today IT: ${getContentText(ticketsTodayIt)}`);
+
+  const ticketsNext = await client.callTool({
+    name: "tickets_next",
+    arguments: {},
+  }) as ToolCallResult;
+  assertHasModelFriendlyText("tickets_next", ticketsNext);
+  log(`tickets_next: ${getContentText(ticketsNext)}`);
+
+  const ticketsNextIt = await client.callTool({
+    name: "tickets_next",
+    arguments: { assignee_hint: "IT Abteilung", after_days: 3, limit: 1 },
+  }) as ToolCallResult;
+  assertHasModelFriendlyText("tickets_next IT", ticketsNextIt);
+  log(`tickets_next IT: ${getContentText(ticketsNextIt)}`);
 
   const ticketsListNeu = await client.callTool({
     name: "tickets_list",
@@ -304,6 +325,13 @@ async function runReadChecks(client: Client): Promise<void> {
   }) as ToolCallResult;
   assertHasModelFriendlyText("tickets_get", ticketsGet);
   log(`tickets_get: ${getContentText(ticketsGet)}`);
+
+  const ticketsGetFull = await client.callTool({
+    name: "tickets_get",
+    arguments: { ...identifier, full_description: true },
+  }) as ToolCallResult;
+  assertHasModelFriendlyText("tickets_get full", ticketsGetFull);
+  log(`tickets_get full: ${getContentText(ticketsGetFull)}`);
 
   const ticketsAnalyze = await client.callTool({
     name: "tickets_analyze",

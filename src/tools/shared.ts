@@ -45,6 +45,7 @@ export const assigneesListInputShape = {
 export const assigneesListInputSchema = z.object(assigneesListInputShape).passthrough();
 
 export const listInputShape = {
+  scope: z.enum(["open", "all"]).optional(),
   status: z.string().min(1).optional(),
   limit: z.number().int().positive().max(100).optional(),
   start: z.number().int().min(0).optional(),
@@ -62,6 +63,16 @@ export const ticketsTodayInputShape = {
 };
 export const ticketsTodayInputSchema = z.object(ticketsTodayInputShape).passthrough();
 
+export const ticketsNextInputShape = {
+  after_days: z.number().int().min(0).max(30).optional(),
+  assignee_hint: z.string().min(1).optional(),
+  owner_id: identifierValueSchema.optional(),
+  limit: z.number().int().positive().max(100).optional(),
+  start: z.number().int().min(0).optional(),
+  payload: payloadRecordSchema.optional(),
+};
+export const ticketsNextInputSchema = z.object(ticketsNextInputShape).passthrough();
+
 export const identifierInputShape = {
   external_ref: identifierValueSchema.optional(),
   id: identifierValueSchema.optional(),
@@ -69,6 +80,24 @@ export const identifierInputShape = {
   payload: payloadRecordSchema.optional(),
 };
 export const identifierInputSchema = z.object(identifierInputShape).passthrough().superRefine((value, ctx) => {
+  if (value.external_ref === undefined && value.id === undefined && value.nr === undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Provide one identifier: external_ref, id or nr.",
+    });
+  }
+});
+
+export const ticketDetailsInputShape = {
+  external_ref: identifierValueSchema.optional(),
+  id: identifierValueSchema.optional(),
+  nr: identifierValueSchema.optional(),
+  full_description: z.boolean().optional(),
+  full_text: z.boolean().optional(),
+  full_note: z.boolean().optional(),
+  payload: payloadRecordSchema.optional(),
+};
+export const ticketDetailsInputSchema = z.object(ticketDetailsInputShape).passthrough().superRefine((value, ctx) => {
   if (value.external_ref === undefined && value.id === undefined && value.nr === undefined) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -830,6 +859,41 @@ function limitText(value: string, maxLength: number): string {
   return value.length <= maxLength ? value : `${value.slice(0, Math.max(0, maxLength - 3)).trimEnd()}...`;
 }
 
+function decodeBasicHtmlEntities(value: string): string {
+  return value
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, "\"")
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&ouml;/gi, "ö")
+    .replace(/&Ouml;/gi, "Ö")
+    .replace(/&auml;/gi, "ä")
+    .replace(/&Auml;/gi, "Ä")
+    .replace(/&uuml;/gi, "ü")
+    .replace(/&Uuml;/gi, "Ü")
+    .replace(/&szlig;/gi, "ß");
+}
+
+function htmlToPlainText(value: unknown): string | null {
+  const text = stringValue(value);
+  if (text === null) {
+    return null;
+  }
+
+  const normalized = decodeBasicHtmlEntities(text)
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\r/g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+
+  return normalized.length > 0 ? normalized : null;
+}
+
 function readCount(record: Record<string, unknown>, ...keys: string[]): number | null {
   for (const key of keys) {
     const value = numberValue(record[key]);
@@ -926,12 +990,15 @@ function summarizeTicketListResult(
   const root = asRecord(response.data);
   const items = asRecordArray(root?.items);
   const total = readCount(root ?? {}, "recordsFiltered", "count", "recordsTotal") ?? items.length;
+  const scope = stringValue(query.scope) ?? stringValue(root?.scope);
   const status = stringValue(query.status) ?? stringValue(root?.status);
 
   if (items.length === 0) {
     return status
       ? `tickets_list mit Status "${status}": Keine Tickets gefunden.`
-      : "tickets_list: Keine offenen Tickets gefunden.";
+      : scope === "all"
+        ? "tickets_list mit scope \"all\": Keine Tickets gefunden."
+        : "tickets_list: Keine offenen Tickets gefunden.";
   }
 
   const preview = items
@@ -942,12 +1009,21 @@ function summarizeTicketListResult(
   return [
     status
       ? `tickets_list mit Status "${status}": ${total} Tickets.`
-      : `tickets_list: ${total} offene Tickets.`,
+      : scope === "all"
+        ? `tickets_list mit scope "all": ${total} Tickets aus allen Status.`
+        : `tickets_list: ${total} offene Tickets.`,
     `Top-Tickets: ${preview}.`,
   ].join(" ");
 }
 
 function summarizeTicketDetailsResult(response: ParsedFirmwareResponse): string | null {
+  return summarizeTicketDetailsResultWithQuery(response, {});
+}
+
+function summarizeTicketDetailsResultWithQuery(
+  response: ParsedFirmwareResponse,
+  query: Record<string, unknown>,
+): string | null {
   const ticket = resolveTicketRecord(response.data);
   if (!ticket) {
     return null;
@@ -958,8 +1034,15 @@ function summarizeTicketDetailsResult(response: ParsedFirmwareResponse): string 
     || readCount(asRecord(ticket.attachment_summary) ?? {}, "count")
     || 0;
   const activityCount = resolveActivityRecords(response.data).length;
+  const noteText = htmlToPlainText(ticket.notizen1);
+  const includeFullDescription = query.full_description === true
+    || query.full_text === true
+    || query.full_note === true;
 
   const extras = [
+    noteText
+      ? `Notiz ${includeFullDescription ? noteText : limitText(noteText, 180)}${includeFullDescription ? "" : ""}`
+      : null,
     attachmentCount > 0 ? `Anhaenge ${attachmentCount}` : "Anhaenge 0",
     activityCount > 0 ? `Aktivitaeten ${activityCount}` : null,
   ].filter((value): value is string => value !== null);
@@ -1099,7 +1182,7 @@ function buildReadResponseText(
     case "tickets_search":
       return summarizeTicketSearchResult(response, query);
     case "tickets_get":
-      return summarizeTicketDetailsResult(response);
+      return summarizeTicketDetailsResultWithQuery(response, query);
     case "tickets_activity":
       return summarizeTicketActivityResult(response);
     case "tickets_analyze":

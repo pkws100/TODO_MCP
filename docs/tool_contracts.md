@@ -44,12 +44,28 @@ This document is the human-readable companion to `mcp_reference/TOOL_MAPPING.jso
     - `days_ahead`
     - `owner_id`
     - `assignee_hint`
+- `tickets_next` is the next-task suggestion tool:
+  - default scope: one next open ticket per responsible person
+  - optional filters:
+    - `after_days`
+    - `owner_id`
+    - `assignee_hint`
+  - prefers the first open ticket with a deadline after the today window
+  - falls back to open tickets without deadline only when no later deadline
+    exists for that person
 - `tickets_list` is the status-aware overview tool:
   - use no `status` for the current open-ticket list
+  - use `scope: "all"` for a merged list across open and closed statuses
   - supported documented active statuses:
     - `neu`
     - `in_bearbeitung`
     - `wartet`
+- `tickets_get` accepts:
+  - `full_description`
+  - `full_text`
+  - `full_note`
+  to include the full task note in the model-facing text output instead of the
+  shortened default summary
 - `tickets_search` is keyword/content search only
 - `attachments_upload` should prefer:
   - `filename`

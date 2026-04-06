@@ -53,12 +53,23 @@ async function runHostSmoke(client: Client): Promise<void> {
   ensure(!ticketsList.isError, "tickets_list failed in host smoke.");
   log(`tickets_list: ${getContentText(ticketsList)}`);
 
+  const ticketsListAll = await client.callTool({ name: "tickets_list", arguments: { scope: "all", limit: 5 } }) as ToolCallResult;
+  ensure(!ticketsListAll.isError, "tickets_list scope=all failed in host smoke.");
+  log(`tickets_list all: ${getContentText(ticketsListAll)}`);
+
   const ticketsToday = await client.callTool({
     name: "tickets_today",
     arguments: { assignee_hint: "IT Abteilung", days_ahead: 3 },
   }) as ToolCallResult;
   ensure(!ticketsToday.isError, "tickets_today failed in host smoke.");
   log(`tickets_today: ${getContentText(ticketsToday)}`);
+
+  const ticketsNext = await client.callTool({
+    name: "tickets_next",
+    arguments: {},
+  }) as ToolCallResult;
+  ensure(!ticketsNext.isError, "tickets_next failed in host smoke.");
+  log(`tickets_next: ${getContentText(ticketsNext)}`);
 
   const assigneesList = await client.callTool({ name: "assignees_list", arguments: {} }) as ToolCallResult;
   ensure(!assigneesList.isError, "assignees_list failed in host smoke.");
@@ -88,9 +99,17 @@ async function runInvalidRoutingSmoke(client: Client, invalidRoutingPath: string
   ensure(!ticketsList.isError, "tickets_list should still work with invalid routing.");
   log(`tickets_list: ${getContentText(ticketsList)}`);
 
+  const ticketsListAll = await client.callTool({ name: "tickets_list", arguments: { scope: "all", limit: 5 } }) as ToolCallResult;
+  ensure(!ticketsListAll.isError, "tickets_list scope=all should still work with invalid routing.");
+  log(`tickets_list all: ${getContentText(ticketsListAll)}`);
+
   const ticketsToday = await client.callTool({ name: "tickets_today", arguments: {} }) as ToolCallResult;
   ensure(!ticketsToday.isError, "tickets_today should still work without routing when no assignee filter is used.");
   log(`tickets_today: ${getContentText(ticketsToday)}`);
+
+  const ticketsNext = await client.callTool({ name: "tickets_next", arguments: {} }) as ToolCallResult;
+  ensure(!ticketsNext.isError, "tickets_next should still work without routing when no assignee filter is used.");
+  log(`tickets_next: ${getContentText(ticketsNext)}`);
 
   const assigneesList = await client.callTool({ name: "assignees_list", arguments: {} }) as ToolCallResult;
   ensure(assigneesList.isError === true, "assignees_list should fail cleanly with invalid routing.");
