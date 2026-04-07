@@ -15,6 +15,31 @@ The server now supports two transport modes:
 - optional authenticated `Streamable HTTP` for localhost, LAN and controlled
   reverse-proxy / Internet scenarios
 
+## Quick Start For Customers
+
+Use this path when you want to clone the repository and connect your own MCP
+host to the Firmware ticket system quickly:
+
+1. Clone the repository and enter the project folder.
+2. Copy `.env.example` to `.env`.
+3. Set `FIRMWARE_API_KEY` for your own Firmware REST deployment.
+4. Run `npm install`.
+5. Run `npm run build`.
+6. Use either `npm run start` for local `STDIO` hosts or enable the optional
+   HTTP transport in `.env`.
+
+Minimal local setup:
+
+```bash
+copy .env.example .env
+npm install
+npm run build
+npm run start
+```
+
+For customer rollouts, start with the local `STDIO` transport first. Move to
+HTTP only when the target host or network layout really needs it.
+
 ## REST Target
 
 - Base URL env var: `FIRMWARE_BASE_URL`
@@ -240,6 +265,25 @@ The default routing file is checked in at
 - [LM Studio integration](/c:/TODO_MCP/docs/mcp-lm-studio.md)
 - [Docker and Compose](/c:/TODO_MCP/docs/docker-compose.md)
 
+## Repository Guide
+
+The most important handover files in this repository are:
+
+- `README.md`
+  Main setup and operations guide for customers and hosts.
+- `.env.example`
+  Safe environment template for new installations.
+- `mcp_reference/TOOL_MAPPING.json`
+  Compact MCP-to-REST mapping for operators and future maintainers.
+- `tests/smoke.http`
+  Manual smoke examples for read and write flows.
+- `CONTRIBUTING.md`
+  Rules for safe changes and pull requests.
+- `SUPPORT.md`
+  Support path and information checklist for customer incidents.
+- `.github/workflows/ci.yml`
+  Basic GitHub Actions validation for TypeScript integrity and buildability.
+
 ## Transport Modes
 
 ### STDIO
@@ -400,3 +444,5 @@ SMOKE_ENABLE_WRITES=true SMOKE_HAUPTVERANTWORTLICHER=2 npx tsx scripts/mcp_smoke
 - Logging stays lightweight and local.
 - Source files include short header comments to keep handover to a new Codex
   session straightforward.
+- GitHub CI intentionally stays credential-free, so live REST smoke tests stay
+  manual unless you add repository secrets and a dedicated target system later.
