@@ -49,6 +49,41 @@ function extractBearerToken(headerValue: string | string[] | undefined): string 
   return rest.join(" ");
 }
 
+function extractHostName(headerValue: string | string[] | undefined): string {
+  const raw = Array.isArray(headerValue) ? headerValue[0] : headerValue;
+  if (!raw) {
+    return "";
+  }
+
+  const withoutPort = raw.trim().split(":")[0] ?? "";
+  return withoutPort.toLowerCase();
+}
+
+function acceptsEventStream(request: IncomingMessage): boolean {
+  const acceptHeader = request.headers.accept;
+  const raw = Array.isArray(acceptHeader) ? acceptHeader.join(",") : acceptHeader ?? "";
+  return raw.toLowerCase().includes("text/event-stream");
+}
+
+function ensureEventStreamAccepted(request: IncomingMessage): void {
+  const normalized = "application/json, text/event-stream";
+  request.headers.accept = normalized;
+
+  if (Array.isArray(request.rawHeaders)) {
+    let replaced = false;
+    for (let index = 0; index < request.rawHeaders.length; index += 2) {
+      if ((request.rawHeaders[index] ?? "").toLowerCase() === "accept") {
+        request.rawHeaders[index + 1] = normalized;
+        replaced = true;
+      }
+    }
+
+    if (!replaced) {
+      request.rawHeaders.push("Accept", normalized);
+    }
+  }
+}
+
 function tokensMatch(expected: string, actual: string | null): boolean {
   if (!actual) {
     return false;
@@ -108,9 +143,19 @@ async function handleMcpRequest(
   response: ServerResponse,
   runtime: ServerRuntime,
 ): Promise<void> {
+  if (request.method === "GET") {
+    jsonResponse(response, 200, {
+      ok: true,
+      message: "MCP endpoint ready. Send JSON-RPC requests via POST.",
+      data: {
+        transport: "streamable-http",
+      },
+    });
+    return;
+  }
+
   if (request.method !== "POST") {
-    const statusCode = request.method === "DELETE" || request.method === "GET" ? 405 : 405;
-    jsonResponse(response, statusCode, jsonRpcError(-32000, "Method not allowed."));
+    jsonResponse(response, 405, jsonRpcError(-32000, "Method not allowed."));
     return;
   }
 
@@ -137,6 +182,10 @@ async function handleMcpRequest(
   });
 
   try {
+    if (runtime.config.http.relaxedAccept && !acceptsEventStream(request)) {
+      ensureEventStreamAccepted(request);
+    }
+
     await mcpServer.connect(transport);
     await transport.handleRequest(request, response, body as JSONRPCMessage | JSONRPCMessage[]);
   } catch (error) {
@@ -159,6 +208,29 @@ async function handleHttpRequest(
     ? "/health"
     : `${runtime.config.http.basePath}/health`;
 
+  const requestHost = extractHostName(request.headers.host);
+  const requestAccept = Array.isArray(request.headers.accept)
+    ? request.headers.accept.join(",")
+    : (request.headers.accept ?? "");
+
+  if (runtime.config.http.requestLogging) {
+    writeLog(
+      runtime.config.logLevel,
+      "info",
+      `HTTP request route=${url.pathname} method=${request.method ?? "UNKNOWN"} host=${requestHost || "missing"} accept=${requestAccept || "missing"}`,
+    );
+  }
+
+  if (requestHost.length === 0 || !runtime.config.http.allowedHosts.includes(requestHost)) {
+    writeLog(
+      runtime.config.logLevel,
+      "warn",
+      `Rejected request on ${url.pathname}: host header "${requestHost || "missing"}" is not in MCP_HTTP_ALLOWED_HOSTS.`,
+    );
+    jsonResponse(response, 403, { error: "invalid_host_header" });
+    return;
+  }
+
   if (url.pathname !== runtime.config.http.basePath && url.pathname !== healthPath) {
     jsonResponse(response, 404, { ok: false, message: "Not found." });
     return;
@@ -166,6 +238,11 @@ async function handleHttpRequest(
 
   const token = runtime.config.http.bearerToken;
   if (!token || !isAuthorized(request, token)) {
+    writeLog(
+      runtime.config.logLevel,
+      "warn",
+      `Rejected request on ${url.pathname}: missing or invalid bearer token.`,
+    );
     jsonResponse(
       response,
       401,
