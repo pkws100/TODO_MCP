@@ -14,6 +14,8 @@ This document is the human-readable companion to `mcp_reference/TOOL_MAPPING.jso
   - `nr`
 - Blocking failures come from `errors`
 - Advisory signals come from `warnings`
+- `ASSIGNEE_UNASSIGNED_NOT_CONFIGURED` means an unassigned write request needs
+  `MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID`
 
 ## MCP Input Shape
 
@@ -37,6 +39,9 @@ This document is the human-readable companion to `mcp_reference/TOOL_MAPPING.jso
     `attachment_id`
 - `assignees_list` exposes available and inferred responsibles for user-facing
   lookup and routing
+- `assignee_hint` also accepts unassigned phrases such as `Ohne Zuweisung` or
+  `unassigned`; those are routed to `MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID`
+  instead of creating a truly ownerless ticket
 - `tickets_today` is the deadline-aware overview tool:
   - default scope: open tickets that are overdue, due today or due within the
     next `3` days
@@ -82,11 +87,15 @@ This document is the human-readable companion to `mcp_reference/TOOL_MAPPING.jso
   - or `content_type` + `content`
 - Common German and English status values are normalized centrally:
   - `neu` / `new`
+  - `open` / `offen` / `active` / `opened` -> `neu` for `tickets_create`,
+    `tickets_upsert` and `tickets_update` only
   - `in_bearbeitung` / `in progress`
   - `wartet` / `waiting`
   - `abgebrochen` / `cancelled`
   - `erledigt` / `done` / `completed`
 - Closing a ticket as `erledigt` requires `abschlussnotiz` or `close_note`
+- `tickets_set_status` keeps `open/offen` ambiguous on purpose; use an explicit
+  target status there
 
 ## Draft Required Tools
 

@@ -155,12 +155,77 @@ function pickAttachmentId(result: ToolCallResult): number {
   return attachmentId;
 }
 
+function normalizeStatusForAssertion(value: unknown): string | null {
+  const text = stringValue(value);
+  if (text === null) {
+    return null;
+  }
+
+  const normalized = text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+
+  if (normalized === "new") {
+    return "neu";
+  }
+
+  return normalized.length > 0 ? normalized : null;
+}
+
+function ticketStatusFromStructured(result: Record<string, unknown>): string | null {
+  const ticket = asRecord(result.ticket);
+  return normalizeStatusForAssertion(ticket?.status) ?? normalizeStatusForAssertion(ticket?.status_label);
+}
+
+function assertTicketStatus(name: string, result: Record<string, unknown>, expected: string): void {
+  const actual = ticketStatusFromStructured(result);
+  ensure(actual === expected, `${name} should validate ticket status ${expected}, got ${actual ?? "<missing>"}.`);
+}
+
 function assigneeId(): number {
   const raw = process.env.SMOKE_HAUPTVERANTWORTLICHER;
   const parsed = raw ? Number(raw) : Number.NaN;
 
   ensure(Number.isFinite(parsed), "Set SMOKE_HAUPTVERANTWORTLICHER for MCP write smoke checks.");
   return parsed;
+}
+
+function fallbackAssigneeId(): number {
+  const raw = process.env.MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID;
+  const parsed = raw ? Number(raw) : Number.NaN;
+
+  ensure(Number.isFinite(parsed), "Set MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID for unassigned MCP write smoke checks.");
+  return parsed;
+}
+
+async function withTemporaryStdioClient(
+  overrides: Record<string, string>,
+  callback: (client: Client) => Promise<void>,
+): Promise<void> {
+  const temporaryClient = new Client({ name: "todos-mcp-smoke-temp", version: "0.1.0" });
+  const transport = new StdioClientTransport({
+    command: "node",
+    args: ["dist/src/index.js"],
+    cwd: process.cwd(),
+    env: envStrings(process.env, {
+      MCP_STDIO_ENABLED: "true",
+      MCP_HTTP_ENABLED: "false",
+      ...overrides,
+    }),
+    stderr: "pipe",
+  });
+
+  await temporaryClient.connect(transport);
+
+  try {
+    await callback(temporaryClient);
+  } finally {
+    await temporaryClient.close();
+  }
 }
 
 async function startHttpServer(): Promise<HttpServerHandle> {
@@ -372,8 +437,10 @@ async function runReadChecks(client: Client): Promise<void> {
 async function runWriteChecks(client: Client): Promise<void> {
   ensure(process.env.SMOKE_ENABLE_WRITES === "true", "Set SMOKE_ENABLE_WRITES=true before running MCP write smoke checks.");
   const assignee = assigneeId();
+  const fallbackAssignee = fallbackAssigneeId();
   const externalRef = `mcp-predeploy-${Date.now()}`;
   const unresolvedExternalRef = `${externalRef}-unresolved`;
+  const unassignedExternalRef = `${externalRef}-unassigned`;
 
   const unresolvedCreate = await client.callTool({
     name: "tickets_create",
@@ -393,29 +460,74 @@ async function runWriteChecks(client: Client): Promise<void> {
   );
   log(`tickets_create unresolved: ${getContentText(unresolvedCreate)}`);
 
+  await withTemporaryStdioClient(
+    { MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID: "" },
+    async (temporaryClient) => {
+      const unassignedWithoutConfig = await temporaryClient.callTool({
+        name: "tickets_create",
+        arguments: {
+          external_ref: `${externalRef}-unassigned-missing-config`,
+          assignee_hint: "Ohne Zuweisung",
+          title: "MCP unassigned missing-config smoke ticket",
+          description: "This draft verifies that unassigned routing fails cleanly when no fallback is configured.",
+        },
+      }) as ToolCallResult;
+      ensure(unassignedWithoutConfig.isError === true, "tickets_create with unassigned hint should fail without fallback config.");
+      const unassignedWithoutConfigText = JSON.stringify(unassignedWithoutConfig).toLowerCase();
+      ensure(
+        unassignedWithoutConfigText.includes("assignee_unassigned_not_configured")
+          || unassignedWithoutConfigText.includes("mcp_unassigned_fallback_assignee_id"),
+        "Unassigned missing-config error should mention MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID.",
+      );
+      log(`tickets_create unassigned missing-config: ${getContentText(unassignedWithoutConfig)}`);
+    },
+  );
+
   const created = await client.callTool({
     name: "tickets_create",
     arguments: {
       external_ref: externalRef,
       assignee_hint: "IT Abteilung",
+      status: "Open",
       title: "MCP predeploy smoke ticket",
       description: "Created through MCP write smoke verification for the IT department.",
       note: "Created from helper-field mapping smoke coverage.",
     },
   }) as ToolCallResult;
-  assertToolSuccess("tickets_create", created);
+  const createdStructured = assertToolSuccess("tickets_create", created);
+  assertTicketStatus("tickets_create", createdStructured, "neu");
   log(`tickets_create: ${getContentText(created)}`);
+
+  const unassignedCreated = await client.callTool({
+    name: "tickets_create",
+    arguments: {
+      external_ref: unassignedExternalRef,
+      assignee_hint: "Ohne Zuweisung",
+      title: "MCP unassigned fallback smoke ticket",
+      description: "Created through MCP write smoke verification for the unassigned fallback flow.",
+      note: "Should route to the configured triage fallback owner.",
+    },
+  }) as ToolCallResult;
+  const unassignedCreatedStructured = assertToolSuccess("tickets_create unassigned fallback", unassignedCreated);
+  const unassignedResolution = asRecord(unassignedCreatedStructured.assignee_resolution);
+  ensure(unassignedResolution?.matched_by === "unassigned_fallback", "Unassigned create should report matched_by=unassigned_fallback.");
+  ensure(Number(unassignedResolution?.id) === fallbackAssignee, "Unassigned create should resolve to the configured fallback assignee.");
+  const unassignedTicket = asRecord(unassignedCreatedStructured.ticket);
+  ensure(Number(unassignedTicket?.hauptverantwortlicher) === fallbackAssignee, "Unassigned create validation should show the fallback hauptverantwortlicher.");
+  log(`tickets_create unassigned fallback: ${getContentText(unassignedCreated)}`);
 
   const upserted = await client.callTool({
     name: "tickets_upsert",
     arguments: {
       external_ref: externalRef,
       assignee_hint: "IT Abteilung",
+      status: "offen",
       title: "MCP predeploy smoke ticket",
       description: "Upserted through MCP write smoke verification for the IT department.",
     },
   }) as ToolCallResult;
-  assertToolSuccess("tickets_upsert", upserted);
+  const upsertedStructured = assertToolSuccess("tickets_upsert", upserted);
+  assertTicketStatus("tickets_upsert", upsertedStructured, "neu");
   log(`tickets_upsert: ${getContentText(upserted)}`);
 
   const updated = await client.callTool({
@@ -423,12 +535,29 @@ async function runWriteChecks(client: Client): Promise<void> {
     arguments: {
       external_ref: externalRef,
       assignee_hint: "IT Abteilung",
+      status: "active",
       description: "Updated through MCP write smoke verification for the IT department.",
       internal_note: "Updated from helper-field mapping smoke coverage.",
     },
   }) as ToolCallResult;
-  assertToolSuccess("tickets_update", updated);
+  const updatedStructured = assertToolSuccess("tickets_update", updated);
+  assertTicketStatus("tickets_update", updatedStructured, "neu");
   log(`tickets_update: ${getContentText(updated)}`);
+
+  const payloadStatusUpdated = await client.callTool({
+    name: "tickets_update",
+    arguments: {
+      external_ref: externalRef,
+      assignee_hint: "IT Abteilung",
+      payload: {
+        status: "Open",
+        notizen1: "Payload status regression coverage.",
+      },
+    },
+  }) as ToolCallResult;
+  const payloadStatusUpdatedStructured = assertToolSuccess("tickets_update payload status", payloadStatusUpdated);
+  assertTicketStatus("tickets_update payload status", payloadStatusUpdatedStructured, "neu");
+  log(`tickets_update payload status: ${getContentText(payloadStatusUpdated)}`);
 
   const assigned = await client.callTool({
     name: "tickets_assign",
@@ -492,6 +621,23 @@ async function runWriteChecks(client: Client): Promise<void> {
   }) as ToolCallResult;
   assertToolSuccess("attachments_delete", deleted);
   log(`attachments_delete: ${getContentText(deleted)}`);
+
+  const ambiguousOpenStatus = await client.callTool({
+    name: "tickets_set_status",
+    arguments: {
+      external_ref: externalRef,
+      status: "open",
+    },
+  }) as ToolCallResult;
+  ensure(ambiguousOpenStatus.isError === true, "tickets_set_status open should stay ambiguous.");
+  const ambiguousOpenStatusText = JSON.stringify(ambiguousOpenStatus).toLowerCase();
+  ensure(
+    ambiguousOpenStatusText.includes("ambiguous")
+      || ambiguousOpenStatusText.includes("only accepted for tickets_create")
+      || ambiguousOpenStatusText.includes("tickets_upsert"),
+    "tickets_set_status open error should explain that open/offen stays ambiguous here.",
+  );
+  log(`tickets_set_status ambiguous open: ${getContentText(ambiguousOpenStatus)}`);
 
   const completedWithoutNote = await client.callTool({
     name: "tickets_set_status",

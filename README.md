@@ -130,6 +130,9 @@ The server uses a hybrid tool input style:
 - REST-specific fields can still be sent in `payload`.
 - Assignee-capable write tools also accept `assignee_hint` for person, team or
   department phrases such as `IT Abteilung`.
+- `assignee_hint` values like `Ohne Zuweisung` or `unassigned` do not create a
+  truly ownerless ticket. They route to `MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID`
+  because the current Firmware REST API still requires `hauptverantwortlicher`.
 - German and English helper names are normalized onto the canonical Firmware
   REST fields before the HTTP call is sent.
 - Additional top-level fields are also forwarded to the REST layer for
@@ -145,6 +148,9 @@ Status helper values are normalized centrally for common German and English
 variants:
 
 - `neu` / `new`
+- `open` / `offen` / `active` / `opened` -> `neu` for `tickets_create`,
+  `tickets_upsert` and `tickets_update` only, whether the value is sent as the
+  top-level helper `status` or inside `payload.status`
 - `in_bearbeitung` / `in progress`
 - `wartet` / `waiting`
 - `abgebrochen` / `cancelled`
@@ -152,10 +158,13 @@ variants:
 
 When closing a ticket as `erledigt` / `done`, the MCP layer requires
 `abschlussnotiz` or `close_note`.
+For `tickets_set_status`, `open/offen` remains intentionally ambiguous and is
+not accepted as a target status.
 
 Natural-language examples that should now map cleanly through the helper layer:
 
 - `Erstelle ein Ticket fuer die IT Abteilung, dass meine Kasse einen schwarzen Bildschirm zeigt.`
+- `Erstelle ein Ticket fuer Herr Pittroff mit Status Open und bitte um Rueckmeldung.`
 - `Was haben wir heute zu tun?`
 - `Was liegt heute fuer die IT Abteilung an?`
 - `Welche offenen Tickets hat Herr Pittroff?`
@@ -251,6 +260,10 @@ npm run dev
 - `MCP_ASSIGNEE_ROUTING_PATH`
   Path to the MCP-side assignee routing file used for `assignees_list` and
   automatic assignee resolution during create, upsert, update and assign.
+- `MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID`
+  Optional fallback owner used when create/upsert requests say `Ohne Zuweisung`
+  or `unassigned`. This still creates the ticket under a real responsible
+  person because the live REST API requires `hauptverantwortlicher`.
 
 See [.env.example](/c:/TODO_MCP/.env.example) for defaults.
 
@@ -403,6 +416,13 @@ npm run smoke:mcp:host
 npm run smoke:mcp:invalid-routing
 ```
 
+Full MCP write regression including the unassigned fallback flow:
+
+```bash
+SMOKE_ENABLE_WRITES=true SMOKE_HAUPTVERANTWORTLICHER=2 MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID=2 npx tsx scripts/mcp_smoke.ts --transport stdio --mode write
+SMOKE_ENABLE_WRITES=true SMOKE_HAUPTVERANTWORTLICHER=2 MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID=2 npx tsx scripts/mcp_smoke.ts --transport http --mode write
+```
+
 `smoke:read` now covers the main read endpoints directly against the REST API:
 health, open-ticket listing, explicit status listing, ticket search, details,
 analysis, activity, dashboard-based assignee source data, customer search and
@@ -413,7 +433,8 @@ REST API: draft create, create, upsert, draft update, update, assign,
 add comment, attachment upload/download/delete, status change and post-mutation
 re-reads. The current live API also requires `hauptverantwortlicher` for
 writes, so `SMOKE_HAUPTVERANTWORTLICHER` must point to a valid assignee ID in
-the target system.
+the target system. For the MCP unassigned-fallback smoke, also set
+`MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID` to the intended triage owner ID.
 
 `smoke:mcp:stdio` and `smoke:mcp:http` verify the built MCP server over both
 transports and check that read-tool `content` contains model-friendly summaries

@@ -39,9 +39,18 @@ export interface AssigneeCatalogResult {
 export interface AssigneeResolution {
   readonly id: number;
   readonly name: string;
-  readonly matched_by: "explicit" | "assignee_hint" | "text";
+  readonly matched_by: "explicit" | "assignee_hint" | "text" | "unassigned_fallback";
   readonly matched_term: string | null;
 }
+
+const UNASSIGNED_HINTS = [
+  "ohne zuweisung",
+  "keine zuweisung",
+  "kein bearbeiter",
+  "ohne verantwortlichen",
+  "unassigned",
+  "without assignee",
+];
 
 const routingSchema = z.object({
   assignees: z.array(z.object({
@@ -177,9 +186,12 @@ export class AssigneeDirectory {
 
   private readonly client: FirmwareRestClient;
 
+  private readonly unassignedFallbackAssigneeId: number | null;
+
   public constructor(config: AppConfig, client: FirmwareRestClient) {
     this.routingPath = config.assigneeRoutingPath;
     this.client = client;
+    this.unassignedFallbackAssigneeId = config.unassignedFallbackAssigneeId;
   }
 
   public async list(search?: string | null): Promise<AssigneeCatalogResult> {
@@ -347,7 +359,7 @@ export class AssigneeDirectory {
       };
     }
 
-    const catalog = await this.list(assigneeHint ?? null);
+    const catalog = await this.list(null);
     const assignable = catalog.items.filter((entry) => entry.assignable && entry.id !== null);
     const textBlob = [
       stringValue(body.title),
@@ -358,6 +370,53 @@ export class AssigneeDirectory {
 
     const hintNormalized = assigneeHint ? normalizeLookup(assigneeHint) : "";
     const textNormalized = textBlob.length > 0 ? normalizeLookup(textBlob) : "";
+    const unassignedHint = hintNormalized.length > 0
+      ? UNASSIGNED_HINTS.find((entry) => {
+        const normalizedEntry = normalizeLookup(entry);
+        return containsNormalizedPhrase(hintNormalized, normalizedEntry)
+          || containsNormalizedPhrase(normalizedEntry, hintNormalized);
+      }) ?? null
+      : null;
+
+    if (unassignedHint !== null) {
+      if (this.unassignedFallbackAssigneeId === null) {
+        throw new FirmwareApiError(
+          "Unassigned ticket creation is not configured. Set MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID because the Firmware REST API still requires hauptverantwortlicher.",
+          {
+            ok: false,
+            code: "ASSIGNEE_UNASSIGNED_NOT_CONFIGURED",
+            message: "Unassigned ticket creation is not configured.",
+            warnings: catalog.warnings,
+            errors: [
+              {
+                code: "ASSIGNEE_UNASSIGNED_NOT_CONFIGURED",
+                message: "Set MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID to route 'Ohne Zuweisung' requests to a triage owner because the Firmware REST API still requires hauptverantwortlicher.",
+              },
+            ],
+            data: {
+              assignee_hint: assigneeHint ?? null,
+              matched_unassigned_hint: unassignedHint,
+            },
+            meta: catalog.meta,
+          },
+        );
+      }
+
+      const fallbackEntry = assignable.find((entry) => entry.id === this.unassignedFallbackAssigneeId) ?? null;
+
+      return {
+        body: {
+          ...body,
+          hauptverantwortlicher: this.unassignedFallbackAssigneeId,
+        },
+        resolution: {
+          id: this.unassignedFallbackAssigneeId,
+          name: fallbackEntry?.name ?? `ID ${this.unassignedFallbackAssigneeId}`,
+          matched_by: "unassigned_fallback",
+          matched_term: unassignedHint,
+        },
+      };
+    }
 
     type Match = {
       readonly entry: AssigneeCatalogEntry;

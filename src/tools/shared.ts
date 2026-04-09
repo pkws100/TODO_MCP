@@ -453,7 +453,7 @@ const STATUS_ALIASES = new Map<string, string>([
 ]);
 
 const CLOSING_STATUSES = new Set(["erledigt"]);
-const AMBIGUOUS_STATUS_ALIASES = new Set(["open", "offen", "active", "opened"]);
+const OPEN_WRITE_STATUS_ALIASES = new Set(["open", "offen", "active", "opened"]);
 
 function deleteKeys(record: Record<string, unknown>, keys: readonly string[]): void {
   for (const key of keys) {
@@ -516,7 +516,7 @@ function invalidInputError(
   });
 }
 
-function normalizeStatusValue(raw: unknown): string | null {
+function parseStatusValue(raw: unknown): { text: string; normalized: string } | null {
   const text = stringValue(raw);
   if (text === null) {
     return null;
@@ -534,15 +534,37 @@ function normalizeStatusValue(raw: unknown): string | null {
     return null;
   }
 
-  if (AMBIGUOUS_STATUS_ALIASES.has(normalized)) {
+  return { text, normalized };
+}
+
+function normalizeTicketWriteStatusValue(raw: unknown): string | null {
+  const parsed = parseStatusValue(raw);
+  if (parsed === null) {
+    return null;
+  }
+
+  if (OPEN_WRITE_STATUS_ALIASES.has(parsed.normalized)) {
+    return "neu";
+  }
+
+  return STATUS_ALIASES.get(parsed.normalized) ?? parsed.text;
+}
+
+function normalizeStatusValue(raw: unknown): string | null {
+  const parsed = parseStatusValue(raw);
+  if (parsed === null) {
+    return null;
+  }
+
+  if (OPEN_WRITE_STATUS_ALIASES.has(parsed.normalized)) {
     throw invalidInputError(
       "The provided status is ambiguous.",
-      "Use one of: neu/new, in_bearbeitung/in progress, wartet/waiting, abgebrochen/cancelled, erledigt/done/completed.",
-      { status: text },
+      "Use one of: neu/new, in_bearbeitung/in progress, wartet/waiting, abgebrochen/cancelled, erledigt/done/completed. open/offen/active/opened are only accepted for tickets_create, tickets_upsert and tickets_update, where they map to neu.",
+      { status: parsed.text },
     );
   }
 
-  return STATUS_ALIASES.get(normalized) ?? text;
+  return STATUS_ALIASES.get(parsed.normalized) ?? parsed.text;
 }
 
 function requiresClosingNote(status: unknown): boolean {
@@ -587,8 +609,8 @@ function normalizeTicketWriteBody(input: Record<string, unknown>): Record<string
     body.kunde_adress_id = customerId;
   }
 
-  if (body.status === undefined && status !== null) {
-    body.status = normalizeStatusValue(status);
+  if (status !== null) {
+    body.status = normalizeTicketWriteStatusValue(status);
   }
 
   deleteKeys(body, ["description", "note", "internal_note", "customer_id"]);

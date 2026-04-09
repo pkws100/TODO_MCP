@@ -84,6 +84,13 @@ const environmentSchema = z.object({
   MCP_HTTP_BEARER_TOKEN: z.string().min(1).optional(),
   MCP_HTTP_BASE_PATH: z.string().min(1).default(DEFAULT_HTTP_BASE_PATH),
   MCP_ASSIGNEE_ROUTING_PATH: z.string().min(1).default(DEFAULT_ASSIGNEE_ROUTING_PATH),
+  MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID: z.preprocess((value) => {
+    if (value === undefined || value === null || value === "") {
+      return undefined;
+    }
+
+    return value;
+  }, z.coerce.number().int().positive().optional()),
 });
 
 export type LogLevel = z.infer<typeof logLevelSchema>;
@@ -105,6 +112,7 @@ export interface AppConfig {
   readonly stdioEnabled: boolean;
   readonly http: HttpTransportConfig;
   readonly assigneeRoutingPath: string;
+  readonly unassignedFallbackAssigneeId: number | null;
 }
 
 function resolveRuntimePath(value: string): string {
@@ -129,6 +137,7 @@ export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppCon
     MCP_HTTP_BEARER_TOKEN: environment.MCP_HTTP_BEARER_TOKEN,
     MCP_HTTP_BASE_PATH: environment.MCP_HTTP_BASE_PATH ?? DEFAULT_HTTP_BASE_PATH,
     MCP_ASSIGNEE_ROUTING_PATH: environment.MCP_ASSIGNEE_ROUTING_PATH ?? DEFAULT_ASSIGNEE_ROUTING_PATH,
+    MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID: environment.MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID,
   });
 
   if (!parsed.success) {
@@ -161,5 +170,6 @@ export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppCon
       basePath: normalizeHttpBasePath(parsed.data.MCP_HTTP_BASE_PATH),
     },
     assigneeRoutingPath: resolveRuntimePath(parsed.data.MCP_ASSIGNEE_ROUTING_PATH),
+    unassignedFallbackAssigneeId: parsed.data.MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID ?? null,
   };
 }
