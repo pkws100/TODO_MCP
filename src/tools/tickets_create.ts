@@ -21,13 +21,17 @@ export function registerTicketsCreateTool(server: McpServer, context: ToolContex
     },
     async (input) =>
       withParsedInput("tickets_create", createMutationInputSchema, input, async (parsedInput) => {
-        const prepared = await buildAssigneeAwareMutationBody(context, parsedInput, { required: true });
+        const prepared = await buildAssigneeAwareMutationBody(context, parsedInput, {
+          required: true,
+          ensureExternalRef: true,
+        });
         return executeMutationTool(context, {
           operation: "tickets_create",
           endpoint: "/todos/create",
           body: prepared.body,
           draftMode: "create",
           assigneeResolution: prepared.resolution,
+          generatedExternalRef: prepared.generatedExternalRef,
         });
       }),
   );

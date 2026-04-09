@@ -25,6 +25,9 @@ This document is the human-readable companion to `mcp_reference/TOOL_MAPPING.jso
   - write tools prefer helper fields over guessed REST payload keys
   - REST-specific fields in `payload`
   - additional top-level fields are forwarded for pragmatic compatibility
+- `tickets_create` should preferably receive an explicit `external_ref`
+  from the caller; if it is omitted, the MCP server generates one automatically
+  and uses it for create validation
 - Ticket write helper fields:
   - `title`, `description`, `note`, `internal_note`, `deadline`,
     `customer_id`, `status`, `assignee_hint`
@@ -118,3 +121,10 @@ This document is the human-readable companion to `mcp_reference/TOOL_MAPPING.jso
 ## Post-Mutation Rule
 
 After every write, reload the ticket and validate the resulting state.
+
+- `tickets_create` prefers validating the new ticket via `external_ref`
+- if the immediate validation lookup still reports a not-found style lookup
+  error, the MCP server retries the read briefly before failing the tool call
+- mutation responses may include:
+  - `generated_external_ref`
+  - `validation_retries_used`

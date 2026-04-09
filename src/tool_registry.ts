@@ -57,6 +57,7 @@ function registerTicketWorkflowPrompt(server: McpServer): void {
               "10. For write tools, pass assignee_hint when the user names a person, team or department instead of a numeric responsible ID.",
               "11. If the request says 'fuer die IT Abteilung' or 'for IT', route through assignee resolution instead of asking for hauptverantwortlicher first.",
               "11a. If the request says 'Ohne Zuweisung' or 'unassigned' during ticket creation, route it to the configured triage fallback assignee instead of trying to create a ticket without hauptverantwortlicher.",
+              "11b. For tickets_create, prefer sending external_ref explicitly. If it is missing, the MCP server now generates one to make post-create validation reliable.",
               "12. Normalize common German and English status terms such as erledigt/done, cancelled/abgebrochen and in progress/in_bearbeitung through the MCP helper fields.",
               "12a. For tickets_create, tickets_upsert and tickets_update, map open/offen/active/opened to neu. Do not use open/offen as a target status for tickets_set_status.",
               "13. When closing a ticket as erledigt/done, always send abschlussnotiz or close_note.",

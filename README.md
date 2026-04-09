@@ -130,6 +130,9 @@ The server uses a hybrid tool input style:
 - REST-specific fields can still be sent in `payload`.
 - Assignee-capable write tools also accept `assignee_hint` for person, team or
   department phrases such as `IT Abteilung`.
+- For `tickets_create`, `external_ref` is recommended. If it is missing, the
+  MCP server now generates one automatically so the post-create validation can
+  re-read the new ticket reliably.
 - `assignee_hint` values like `Ohne Zuweisung` or `unassigned` do not create a
   truly ownerless ticket. They route to `MCP_UNASSIGNED_FALLBACK_ASSIGNEE_ID`
   because the current Firmware REST API still requires `hauptverantwortlicher`.
@@ -394,6 +397,8 @@ Mutation tools additionally include:
 - `mutation`
 - `validation`
 - `ticket`
+- `generated_external_ref` when `tickets_create` had to generate one
+- `validation_retries_used` for the post-mutation re-read
 
 Firmware `errors` are treated as blocking failures. Firmware `warnings` are
 returned as advisory metadata and do not block by default.

@@ -1,6 +1,8 @@
 /**
  * Shares schemas and execution helpers across all Todos MCP tool modules.
  */
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { z, type ZodType } from "zod";
 import type { AssigneeDirectory, AssigneeResolution } from "../assignee_resolver.js";
 import { runDraftCreate, runDraftUpdate } from "../draft_guard.js";
@@ -747,18 +749,30 @@ export async function buildAssigneeAwareMutationBody(
   input: Record<string, unknown>,
   options: {
     readonly required: boolean;
+    readonly ensureExternalRef?: boolean;
   },
-): Promise<{ body: Record<string, unknown>; resolution: AssigneeResolution | null }> {
+): Promise<{ body: Record<string, unknown>; resolution: AssigneeResolution | null; generatedExternalRef: string | null }> {
   const assigneeHint = typeof input.assignee_hint === "string" && input.assignee_hint.trim().length > 0
     ? input.assignee_hint.trim()
     : null;
   const body = normalizeTicketWriteBody(input);
+  const generatedExternalRef = options.ensureExternalRef === true && stringValue(body.external_ref) === null
+    ? buildGeneratedExternalRef()
+    : null;
 
-  if (!options.required && assigneeHint === null) {
-    return { body, resolution: null };
+  if (generatedExternalRef !== null) {
+    body.external_ref = generatedExternalRef;
   }
 
-  return context.assignees.resolveBody(body, assigneeHint);
+  if (!options.required && assigneeHint === null) {
+    return { body, resolution: null, generatedExternalRef };
+  }
+
+  const resolved = await context.assignees.resolveBody(body, assigneeHint);
+  return {
+    ...resolved,
+    generatedExternalRef,
+  };
 }
 
 export function buildStatusMutationBody(input: Record<string, unknown>): Record<string, unknown> {
@@ -1280,6 +1294,7 @@ export async function executeMutationTool(
     readonly body: Record<string, unknown>;
     readonly draftMode?: "create" | "update";
     readonly assigneeResolution?: AssigneeResolution | null;
+    readonly generatedExternalRef?: string | null;
   },
 ): Promise<McpToolResult<ToolResponsePayload>> {
   try {
@@ -1299,6 +1314,7 @@ export async function executeMutationTool(
       draftResponse?.raw,
       mutationResponse.raw,
     );
+    const validationIdentifier = chooseValidationIdentifier(identifier, params.body, params.operation);
 
     if (!identifier) {
       throw new FirmwareApiError("Unable to determine a ticket identifier for post-mutation validation.", {
@@ -1316,12 +1332,36 @@ export async function executeMutationTool(
         meta: mutationResponse.meta,
         draft: draftResponse ? toResponseSnapshot(draftResponse) : undefined,
         mutation: toResponseSnapshot(mutationResponse),
+        generated_external_ref: params.generatedExternalRef ?? null,
         request: requestSummary("POST", params.endpoint, null),
       });
     }
 
-    const validationResponse = await context.client.get("/todos/details", identifier as Record<string, unknown>);
-    assertSuccessfulResponse(validationResponse, "Post-mutation ticket validation failed.");
+    const { response: validationResponse, retriesUsed } = await runPostMutationValidation(
+      context.client,
+      validationIdentifier,
+      params.operation,
+    );
+
+    try {
+      assertSuccessfulResponse(validationResponse, "Post-mutation ticket validation failed.");
+    } catch (error) {
+      throw enrichMutationError(error, {
+        generatedExternalRef: params.generatedExternalRef ?? null,
+        validationRetriesUsed: retriesUsed,
+        requestPath: params.endpoint,
+        requestIdentifier: validationIdentifier,
+      });
+    }
+
+    const validationRetryWarnings = retriesUsed > 0
+      ? [
+        {
+          code: "VALIDATION_RETRY",
+          message: `Post-mutation validation retried ${retriesUsed} time(s) before the ticket became readable.`,
+        },
+      ]
+      : [];
 
     return createSuccessResult(
       {
@@ -1330,20 +1370,114 @@ export async function executeMutationTool(
         message: mutationResponse.message || validationResponse.message || `${params.operation} completed.`,
         warnings: mergeWarnings(...(draftResponse
           ? [draftResponse, mutationResponse, validationResponse]
-          : [mutationResponse, validationResponse])),
+          : [mutationResponse, validationResponse])).concat(validationRetryWarnings),
         errors: [],
         data: validationResponse.data ?? mutationResponse.data,
-        meta: mutationResponse.meta ?? validationResponse.meta,
+        meta: {
+          ...(validationResponse.meta ?? {}),
+          ...(mutationResponse.meta ?? {}),
+          validation_retries_used: retriesUsed,
+        },
         draft: draftResponse ? toResponseSnapshot(draftResponse) : undefined,
         mutation: toResponseSnapshot(mutationResponse),
         validation: toResponseSnapshot(validationResponse),
         ticket: validationResponse.data,
         assignee_resolution: params.assigneeResolution ?? null,
-        request: requestSummary("POST", params.endpoint, identifier),
+        generated_external_ref: params.generatedExternalRef ?? null,
+        validation_retries_used: retriesUsed,
+        request: requestSummary("POST", params.endpoint, validationIdentifier),
       },
       `${params.operation} completed.`,
     );
   } catch (error) {
     return createErrorResult(error, `${params.operation} failed.`);
   }
+}
+
+function buildGeneratedExternalRef(): string {
+  return `mcp-create-${Date.now()}-${randomUUID().slice(0, 8)}`;
+}
+
+function chooseValidationIdentifier(
+  identifier: IdentifierInput | null,
+  body: Record<string, unknown>,
+  operation: string,
+): IdentifierInput | null {
+  if (operation === "tickets_create") {
+    const externalRef = stringValue(body.external_ref);
+    if (externalRef !== null) {
+      return { external_ref: externalRef };
+    }
+  }
+
+  return identifier;
+}
+
+function shouldRetryValidation(response: ParsedFirmwareResponse, identifier: IdentifierInput | null, operation: string): boolean {
+  if (operation !== "tickets_create" || identifier?.external_ref === undefined) {
+    return false;
+  }
+
+  const messages = [
+    response.message,
+    ...response.errors.map((issue) => issue.message),
+  ].join(" ").toLowerCase();
+
+  return messages.includes("ticket wurde nicht gefunden")
+    || messages.includes("kein ticket")
+    || messages.includes("not found")
+    || messages.includes("uebergebenen identifikatoren");
+}
+
+async function runPostMutationValidation(
+  client: FirmwareRestClient,
+  identifier: IdentifierInput | null,
+  operation: string,
+): Promise<{ response: ParsedFirmwareResponse; retriesUsed: number }> {
+  if (!identifier) {
+    throw new Error("Validation identifier is required.");
+  }
+
+  const retryDelaysMs = [250, 750];
+  let lastResponse = await client.get("/todos/details", identifier as Record<string, unknown>);
+
+  if (lastResponse.success && lastResponse.errors.length === 0) {
+    return { response: lastResponse, retriesUsed: 0 };
+  }
+
+  for (let index = 0; index < retryDelaysMs.length; index += 1) {
+    if (!shouldRetryValidation(lastResponse, identifier, operation)) {
+      return { response: lastResponse, retriesUsed: index };
+    }
+
+    await delay(retryDelaysMs[index]);
+    lastResponse = await client.get("/todos/details", identifier as Record<string, unknown>);
+
+    if (lastResponse.success && lastResponse.errors.length === 0) {
+      return { response: lastResponse, retriesUsed: index + 1 };
+    }
+  }
+
+  return { response: lastResponse, retriesUsed: retryDelaysMs.length };
+}
+
+function enrichMutationError(
+  error: unknown,
+  params: {
+    readonly generatedExternalRef: string | null;
+    readonly validationRetriesUsed: number;
+    readonly requestPath: string;
+    readonly requestIdentifier: IdentifierInput | null;
+  },
+): unknown {
+  if (!(error instanceof FirmwareApiError)) {
+    return error;
+  }
+
+  return new FirmwareApiError(error.message, {
+    ...error.structuredContent,
+    generated_external_ref: params.generatedExternalRef,
+    validation_retries_used: params.validationRetriesUsed,
+    request: requestSummary("POST", params.requestPath, params.requestIdentifier),
+  });
 }
