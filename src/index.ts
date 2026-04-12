@@ -70,6 +70,11 @@ async function main(): Promise<void> {
       "info",
       `${config.serverName} listening on http://${config.http.host}:${config.http.port}${config.http.basePath}`,
     );
+    writeLog(
+      config.logLevel,
+      "info",
+      `HTTP config: allowed_hosts=${config.http.allowedHosts.join(",")} relaxed_accept=${String(config.http.relaxedAccept)} request_logging=${String(config.http.requestLogging)}`,
+    );
   } else {
     writeLog(config.logLevel, "info", "HTTP transport disabled.");
   }

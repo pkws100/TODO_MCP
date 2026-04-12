@@ -260,6 +260,23 @@ npm run dev
 - `MCP_HTTP_BEARER_TOKEN`
   Required whenever `MCP_HTTP_ENABLED=true`. This token protects the HTTP MCP
   endpoint and is separate from `FIRMWARE_API_KEY`.
+- `MCP_HTTP_ALLOWED_HOSTS`
+  Comma-separated host allowlist for the HTTP transport host-header check.
+  Defaults to `localhost,127.0.0.1` plus the configured bind host.
+- `MCP_HTTP_RELAXED_ACCEPT`
+  Defaults to `true`. Appends `text/event-stream` for clients that omit it
+  during MCP POST requests (helps OpenWebUI compatibility).
+- `MCP_HTTP_REQUEST_LOGGING`
+  Defaults to `false`. Logs route, host, method and accept header without
+  exposing bearer tokens.
+- `MCP_BIND_HOST`
+  Optional alias for `MCP_HTTP_HOST`.
+- `MCP_PORT`
+  Optional alias for `MCP_HTTP_PORT`.
+- `MCP_AUTH_TOKEN`
+  Optional alias for `MCP_HTTP_BEARER_TOKEN`.
+- `MCP_ALLOWED_HOSTS`
+  Optional alias for `MCP_HTTP_ALLOWED_HOSTS`.
 - `MCP_ASSIGNEE_ROUTING_PATH`
   Path to the MCP-side assignee routing file used for `assignees_list` and
   automatic assignee resolution during create, upsert, update and assign.
@@ -316,12 +333,30 @@ MCP_HTTP_HOST=127.0.0.1
 MCP_HTTP_PORT=8787
 MCP_HTTP_BASE_PATH=/mcp
 MCP_HTTP_BEARER_TOKEN=CHANGE_ME
+MCP_HTTP_ALLOWED_HOSTS=localhost,127.0.0.1,host.docker.internal,192.168.110.70
+MCP_HTTP_RELAXED_ACCEPT=true
+MCP_HTTP_REQUEST_LOGGING=true
 ```
 
 This exposes:
 
 - MCP endpoint: `http://127.0.0.1:8787/mcp`
 - HTTP health endpoint: `http://127.0.0.1:8787/mcp/health`
+
+Recommended transport usage:
+
+- OpenWebUI: use `/mcp` (relaxed accept negotiation is enabled by default).
+- LM Studio: keep using `/mcp` with bearer auth as before.
+
+Quick curl checks:
+
+```bash
+curl -i http://127.0.0.1:8787/mcp -H "Authorization: Bearer CHANGE_ME"
+curl -i http://127.0.0.1:8787/mcp \
+  -H "Authorization: Bearer CHANGE_ME" \
+  -H "Content-Type: application/json" \
+  --data '{"jsonrpc":"2.0","id":"1","method":"tools/list","params":{}}'
+```
 
 For dedicated HTTP service use, you can disable STDIO explicitly:
 
