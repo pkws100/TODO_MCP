@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- Licensed under `AGPL-3.0-or-later`. Added `LICENSE` and the SPDX identifier in
+  `package.json`. The repository previously had no license.
+
 ## [1.0.0] - 2026-04-06
 
 ### Release Summary

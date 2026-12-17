@@ -472,3 +472,13 @@ SMOKE_ENABLE_WRITES=true SMOKE_HAUPTVERANTWORTLICHER=2 npx tsx scripts/mcp_smoke
   session straightforward.
 - GitHub CI intentionally stays credential-free, so live REST smoke tests stay
   manual unless you add repository secrets and a dedicated target system later.
+
+## License
+
+This project is licensed under the GNU Affero General Public License v3.0 or
+later (`AGPL-3.0-or-later`). The full text is in [`LICENSE`](LICENSE).
+
+You may use, modify, redistribute and run it commercially. If you modify it and
+let users interact with your version over a network, you must offer those users
+the complete source code of your version under the same license (AGPL section
+13). Copyright holder: Christian Pittroff.
